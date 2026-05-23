@@ -1,6 +1,12 @@
 # IDE
 .idea/
 .vscode/
+.vs/
+**/.vs/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
 
 # Python
 __pycache__/
@@ -30,6 +36,20 @@ Server/Server/Resources/wheels/
 *.log
 logs/
 tmp/
+
+# Build artifacts
+out/
+**/out/
+build/
+**/build/
+CMakeFiles/
+**/CMakeFiles/
+CMakeCache.txt
+compile_commands.json
+
+# Local history
+.history/
+**/.history/
 
 # Large model artifacts
 MedSAMLite/Resources/server_essentials/medsam_interface/models/
