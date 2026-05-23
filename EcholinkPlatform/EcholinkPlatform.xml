@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doc>
+  <name>EcholinkPlatform</name>
+  <category>Medical Platform</category>  <!-- 模块分类（Slicer里显示的分类） -->
+  <description>可聆 Echolink - 超声影像智能标注平台，提供数据导入、项目管理、智能标注、智能问答等功能。</description>
+  <version>1.0</version>
+  <contributor>你的名字/团队名</contributor>
+  <license>MIT</license>
+  <acknowledgements>无</acknowledgements>
+</doc>

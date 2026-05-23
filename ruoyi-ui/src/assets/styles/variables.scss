@@ -1,0 +1,97 @@
+// base color
+$blue:#324157;
+$light-blue:#3A71A8;
+$red:#C03639;
+$pink: #E65D6E;
+$green: #30B08F;
+$tiffany: #4AB7BD;
+$yellow:#FEC171;
+$panGreen: #30B08F;
+
+// 默认菜单主题风格
+$base-menu-color:#bfcbd9;
+$base-menu-color-active:#f4f4f5;
+$base-menu-background:#304156;
+$base-logo-title-color: #ffffff;
+
+$base-menu-light-color:rgba(0,0,0,.70);
+$base-menu-light-background:#ffffff;
+$base-logo-light-title-color: #001529;
+
+$base-sub-menu-background:#1f2d3d;
+$base-sub-menu-hover:#001528;
+
+// 自定义暗色菜单风格
+/**
+$base-menu-color:hsla(0,0%,100%,.65);
+$base-menu-color-active:#fff;
+$base-menu-background:#001529;
+$base-logo-title-color: #ffffff;
+
+$base-menu-light-color:rgba(0,0,0,.70);
+$base-menu-light-background:#ffffff;
+$base-logo-light-title-color: #001529;
+
+$base-sub-menu-background:#000c17;
+$base-sub-menu-hover:#001528;
+*/
+
+$base-sidebar-width: 200px;
+
+// ── EchoLink：深蓝底 + 顶/心微光 + 深色悬浮容器 + 亮青 1px 边 ──
+// 边缘底色：略降饱和、偏深蓝（少灰）
+$shell-bg-page: #050b16;
+// 侧栏 / 深色容器面（比光心暗，形成悬浮层）
+$shell-bg-sidebar: #070f18;
+// 表头 / 标签列 / 输入凹槽
+$shell-bg-elevated: #0c1824;
+// 卡片、表体、描述内容
+$shell-bg-card: #0a141d;
+// 斑马纹
+$shell-bg-row-alt: #0e1d28;
+
+// 1px 半透明亮青边（悬浮感）
+$shell-cyan-glow-border: rgba(0, 255, 194, 0.12);
+// 兼容旧名：统一用亮青边
+$shell-container-border: $shell-cyan-glow-border;
+$shell-card-border: $shell-cyan-glow-border;
+$shell-border: #1a6b66;
+
+// 内部分割（仍带青味）
+$shell-line-muted: rgba(100, 210, 215, 0.14);
+$shell-line-header: rgba(0, 255, 220, 0.28);
+$shell-input-border: rgba(0, 255, 200, 0.22);
+
+// 标题 / 关键：纯白与高亮青；正文略柔
+$shell-text-title: #ffffff;
+$shell-text-primary: #eceff1;
+$shell-text-secondary: #9ee5e8;
+
+$shell-scrollbar-thumb: #1f5c58;
+$shell-accent: #18c2c3;
+$shell-accent-bright: #1cfeff;
+$shell-row-hover: #143a48;
+
+// 画布：顶/中心微亮 → 四周收深 + 底缘压暗 + 角上极淡青
+@mixin echolink-page-atmosphere {
+  background-color: $shell-bg-page;
+  background-image:
+    radial-gradient(ellipse 125% 75% at 50% -12%, rgba(15, 36, 52, 0.92) 0%, rgba(8, 20, 36, 0.35) 48%, transparent 70%),
+    radial-gradient(ellipse 85% 55% at 50% 108%, rgba(0, 0, 0, 0.55) 0%, transparent 52%),
+    radial-gradient(ellipse 48% 38% at 94% 90%, rgba(0, 255, 194, 0.045) 0%, transparent 50%);
+}
+
+// the :export directive is the magic sauce for webpack
+// https://www.bluematador.com/blog/how-to-share-variables-between-js-and-sass
+:export {
+  menuColor: $base-menu-color;
+  menuLightColor: $base-menu-light-color;
+  menuColorActive: $base-menu-color-active;
+  menuBackground: $base-menu-background;
+  menuLightBackground: $base-menu-light-background;
+  subMenuBackground: $base-sub-menu-background;
+  subMenuHover: $base-sub-menu-hover;
+  sideBarWidth: $base-sidebar-width;
+  logoTitleColor: $base-logo-title-color;
+  logoLightTitleColor: $base-logo-light-title-color
+}

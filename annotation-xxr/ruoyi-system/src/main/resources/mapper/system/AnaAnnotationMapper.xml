@@ -1,0 +1,218 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.system.mapper.AnaAnnotationMapper">
+
+    <resultMap type="AnaAnnotation" id="AnaAnnotationResult">
+        <result property="id" column="id"/>
+        <result property="code" column="code"/>
+        <result property="sectionId" column="section_id"/>
+        <result property="pointType" column="point_type"/>
+        <result property="annotationType" column="annotation_type"/>
+        <result property="magnification" column="magnification"/>
+        <result property="color" column="color"/>
+        <result property="createBy" column="create_by"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateBy" column="update_by"/>
+        <result property="updateTime" column="update_time"/>
+        <result property="remark" column="remark"/>
+        <result property="delFlag" column="del_flag"/>
+        <result property="questionType" column="question_type"/>
+        <result property="jsonData"    column="json_data"    />
+    </resultMap>
+
+    <sql id="selectAnaAnnotationVo">
+        select id,
+               code,
+               section_id,
+               point_type,
+               annotation_type,
+               magnification,
+               color,
+               create_by,
+               create_time,
+               update_by,
+               update_time,
+               remark,
+               del_flag,
+               question_type,
+               json_data
+
+        from ana_annotation
+    </sql>
+
+    <select id="selectAnaAnnotationList" parameterType="AnaAnnotation" resultMap="AnaAnnotationResult">
+        <include refid="selectAnaAnnotationVo"/>
+        <where>
+            <if test="sectionId != null ">and section_id = #{sectionId}</if>
+            <if test="pointType != null ">and point_type = #{pointType}</if>
+            <if test="annotationType != null ">and annotation_type = #{annotationType}</if>
+            <if test="magnification != null ">and magnification = #{magnification}</if>
+            <if test="color != null  and color != ''">and color = #{color}</if>
+            <if test="createBy != null ">and create_by = #{createBy}</if>
+            <if test="createTime != null ">and create_time = #{createTime}</if>
+            <if test="updateBy != null ">and update_by = #{updateBy}</if>
+            <if test="updateTime != null ">and update_time = #{updateTime}</if>
+            <if test="remark != null  and remark != ''">and remark = #{remark}</if>
+            <if test="delFlag != null  and delFlag != ''">and del_flag = #{delFlag}</if>
+            <if test="questionType != null  and questionType != ''">and question_type = #{questionType}</if>
+        </where>
+    </select>
+
+    <select id="selectAnaAnnotationById" parameterType="Long" resultMap="AnaAnnotationResult">
+        <include refid="selectAnaAnnotationVo"/>
+        where id = #{id}
+    </select>
+
+    <insert id="insertAnaAnnotation" parameterType="AnaAnnotation" useGeneratedKeys="true" keyProperty="id">
+        insert into ana_annotation
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="code != null">code,</if>
+
+            <if test="sectionId != null">section_id,</if>
+            <if test="pointType != null">point_type,</if>
+            <if test="annotationType != null">annotation_type,</if>
+            <if test="magnification != null">magnification,</if>
+            <if test="color != null">color,</if>
+            <if test="createBy != null">create_by,</if>
+            <if test="createTime != null">create_time,</if>
+            <if test="updateBy != null">update_by,</if>
+            <if test="updateTime != null">update_time,</if>
+            <if test="remark != null">remark,</if>
+            <if test="delFlag != null and delFlag != ''">del_flag,</if>
+            <if test="jsonData != null and jsonData != ''">json_data,</if>
+            <if test="questionType != null">question_type,</if>
+        </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="code != null">#{code},</if>
+            <if test="sectionId != null">#{sectionId},</if>
+            <if test="pointType != null">#{pointType},</if>
+            <if test="annotationType != null">#{annotationType},</if>
+            <if test="magnification != null">#{magnification},</if>
+            <if test="color != null">#{color},</if>
+            <if test="createBy != null">#{createBy},</if>
+            <if test="createTime != null">#{createTime},</if>
+            <if test="updateBy != null">#{updateBy},</if>
+            <if test="updateTime != null">#{updateTime},</if>
+            <if test="remark != null">#{remark},</if>
+            <if test="delFlag != null and delFlag != ''">#{delFlag},</if>
+            <if test="jsonData != null and jsonData != ''">#{jsonData},</if>
+            <if test="questionType != null">#{questionType},</if>
+
+        </trim>
+
+    </insert>
+
+
+    <insert id="insertOrUpdateAnaAnnotation" parameterType="AnaAnnotation" useGeneratedKeys="true" keyProperty="id">
+        insert into ana_annotation
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="code != null">code,</if>
+
+            <if test="sectionId != null">section_id,</if>
+            <if test="pointType != null">point_type,</if>
+            <if test="annotationType != null">annotation_type,</if>
+            <if test="magnification != null">magnification,</if>
+            <if test="color != null">color,</if>
+            <if test="createBy != null">create_by,</if>
+            <if test="createTime != null">create_time,</if>
+            <if test="updateBy != null">update_by,</if>
+            <if test="updateTime != null">update_time,</if>
+            <if test="remark != null">remark,</if>
+            <if test="delFlag != null and delFlag != ''">del_flag,</if>
+            <if test="jsonData != null and jsonData != ''">json_data,</if>
+            <if test="questionType != null">question_type,</if>
+        </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="code != null">#{code},</if>
+            <if test="sectionId != null">#{sectionId},</if>
+            <if test="pointType != null">#{pointType},</if>
+            <if test="annotationType != null">#{annotationType},</if>
+            <if test="magnification != null">#{magnification},</if>
+            <if test="color != null">#{color},</if>
+            <if test="createBy != null">#{createBy},</if>
+            <if test="createTime != null">#{createTime},</if>
+            <if test="updateBy != null">#{updateBy},</if>
+            <if test="updateTime != null">#{updateTime},</if>
+            <if test="remark != null">#{remark},</if>
+            <if test="delFlag != null and delFlag != ''">#{delFlag},</if>
+            <if test="jsonData != null and jsonData != ''">#{jsonData},</if>
+            <if test="questionType != null">#{questionType},</if>
+
+        </trim>
+        ON DUPLICATE KEY update
+        <trim suffixOverrides=",">
+            <if test="code != null">code = #{code},</if>
+            <if test="sectionId != null">section_id = #{sectionId},</if>
+            <if test="pointType != null">point_type = #{pointType},</if>
+            <if test="annotationType != null">annotation_type = #{annotationType},</if>
+            <if test="magnification != null">magnification = #{magnification},</if>
+            <if test="color != null">color = #{color},</if>
+            <if test="createBy != null">create_by = #{createBy},</if>
+            <if test="createTime != null">create_time = #{createTime},</if>
+            <if test="updateBy != null">update_by = #{updateBy},</if>
+            <if test="updateTime != null">update_time = #{updateTime},</if>
+            <if test="remark != null">remark = #{remark},</if>
+            <if test="delFlag != null and delFlag != ''">del_flag = #{delFlag},</if>
+            <if test="jsonData != null and jsonData != ''">json_data = #{jsonData},</if>
+
+        </trim>
+    </insert>
+
+    <update id="updateAnaAnnotation" parameterType="AnaAnnotation">
+        update ana_annotation
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="sectionId != null">section_id = #{sectionId},</if>
+            <if test="pointType != null">point_type = #{pointType},</if>
+            <if test="annotationType != null">annotation_type = #{annotationType},</if>
+            <if test="magnification != null">magnification = #{magnification},</if>
+            <if test="color != null">color = #{color},</if>
+            <if test="createBy != null">create_by = #{createBy},</if>
+            <if test="createTime != null">create_time = #{createTime},</if>
+            <if test="updateBy != null">update_by = #{updateBy},</if>
+            <if test="updateTime != null">update_time = #{updateTime},</if>
+            <if test="remark != null">remark = #{remark},</if>
+            <if test="delFlag != null and delFlag != ''">del_flag = #{delFlag},</if>
+        </trim>
+        where id = #{id}
+    </update>
+    <delete id="deleteAnaAnnotationById" parameterType="Long">
+        delete from ana_annotation where id = #{id}
+    </delete>
+    <update id="deleteAnaAnnotationByIds" parameterType="String">
+        UPDATE ana_annotation AS ann
+        LEFT JOIN ana_point AS poi ON ann.`code` = poi.annotation_code
+        SET ann.del_flag = 2,
+        poi.del_flag = 2
+        WHERE
+        ann.id in
+        <foreach item="id" collection="list" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </update>
+    <!--    <delete id="deleteAnaAnnotationByIds" parameterType="String">-->
+    <!--        delete from ana_annotation where id in-->
+    <!--        <foreach item="id" collection="list" open="(" separator="," close=")">-->
+    <!--            #{id}-->
+    <!--        </foreach>-->
+    <!--    </delete>-->
+
+    <insert id="saveList">
+        insert into ana_annotation
+
+        (id,code,section_id,point_type,annotation_type,magnification,color,question_type,json_data) VALUES
+        <foreach collection="list" separator="," item="item">
+            (#{item.id},#{item.code},#{item.sectionId},#{item.pointType},#{item.annotationType},#{item.magnification},#{item.color},#{item.questionType},#{item.jsonData})
+        </foreach>
+        on duplicate key update
+        code = VALUES(code),
+        section_id = VALUES(section_id),
+        point_type = VALUES(point_type),
+        annotation_type = VALUES(annotation_type),
+        magnification = VALUES(magnification),
+        color = VALUES(color),
+        question_type = VALUES(question_type),
+        json_data = VALUES(json_data)
+    </insert>
+</mapper>

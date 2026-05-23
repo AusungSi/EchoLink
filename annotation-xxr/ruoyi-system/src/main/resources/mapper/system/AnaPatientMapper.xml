@@ -1,0 +1,708 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.system.mapper.AnaPatientMapper">
+    <resultMap type="AnaPatient" id="AnaPatientResult">
+        <result property="id" column="id"/>
+        <result property="patientName" column="patient_name"/>
+        <result property="admissionNumber" column="admission_number"/>
+        <result property="pathologyNumber" column="pathology_number"/>
+        <result property="age" column="age"/>
+        <result property="annotationState" column="annotation_state"/>
+        <result property="verifyState" column="verify_state"/>
+        <result property="department" column="department"/>
+        <result property="ward" column="ward"/>
+        <result property="createBy" column="create_by"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateBy" column="update_by"/>
+        <result property="updateTime" column="update_time"/>
+        <result property="checkItem" column="check_item"/>
+        <result property="remark" column="remark"/>
+        <result property="delFlag" column="del_flag"/>
+        <result property="userId" column="user_id"/>
+        <result property="imageType" column="image_type"/>
+        <result property="dataTag" column="data_tag"/>
+    </resultMap>
+
+    <resultMap type="CheckItemStatistics" id="checkItemStatisticsResult">
+        <result property="checkItem" column="check_item"/>
+        <result property="count" column="count"/>
+    </resultMap>
+
+
+    <!-- 定义 id 为 countByAnnotationState 的 Mapper 查询语句 -->
+    <select id="getStatistics" resultType="java.util.Map">
+        SELECT annotation_state, COUNT(*) as count
+        FROM ana_patient
+        WHERE annotation_state IN (0, 1, 2, 3)
+          AND del_flag = 0
+        GROUP BY annotation_state;
+    </select>
+
+    <!-- 定义 id 为 getCheckItemStatistics 的 Mapper 查询语句 -->
+    <select id="getCheckItemStatistics" resultMap="checkItemStatisticsResult">
+        SELECT check_item, COUNT(*) as count
+        FROM ana_patient
+        GROUP BY check_item;
+    </select>
+
+    <sql id="selectAnaPatientVo">
+        select id,
+               patient_name,
+               admission_number,
+               pathology_number,
+               age,
+               annotation_state,
+               verify_state,
+               check_item,
+               department,
+               ward,
+               create_by,
+               create_time,
+               update_by,
+               update_time,
+               remark,
+               del_flag,
+               user_id,
+               image_type,
+               data_tag,
+               data_set,
+            json_data
+        from ana_patient
+    </sql>
+
+    <select id="selectAnaPatientList" parameterType="AnaPatient" resultType="AnaPatient">
+        SELECT
+        ap.id,
+        ap.patient_name as patientName,
+        ap.admission_number as admissionNumber,
+        ap.pathology_number as pathologyNumber,
+        ap.age,
+        ap.annotation_state as annotationState,
+        ap.verify_state as verifyState,
+        ap.check_item as checkItem,
+        ap.department,
+        ap.ward,
+        ap.create_by as createBy,
+        ap.create_time as createTime,
+        ap.update_by as updateBy,
+        ap.update_time as updateTime,
+        ap.data_tag as dataTag,
+        ap.remark,
+        ap.del_flag as delFlag,
+        ap.data_set as dataSet,
+        ap.user_id as userId,
+        ap.image_type as imageType,
+        su.real_name as realName,
+        su.nick_name as nickName
+        FROM ana_patient AS ap
+        LEFT JOIN sys_user AS su ON ap.user_id = su.user_id
+        <where>
+            <if test="patientName != null  and patientName != ''">and ap.patient_name like concat('%', #{patientName},
+                '%')
+            </if>
+            <if test="admissionNumber != null  and admissionNumber != ''">and ap.admission_number = #{admissionNumber}
+            </if>
+            <if test="pathologyNumber != null  and pathologyNumber != ''">and ap.pathology_number = #{pathologyNumber}
+            </if>
+            <if test="age != null ">and ap.age = #{age}</if>
+            <if test="annotationState != null  and annotationState != ''">and ap.annotation_state = #{annotationState}
+            </if>
+            <if test="verifyState != null  and verifyState != ''">and ap.verify_state = #{verifyState}</if>
+            <if test="department != null  and department != ''">and ap.department = #{department}</if>
+            <if test="checkItem != null  and checkItem != ''">and ap.check_item = #{checkItem}</if>
+            <if test="ward != null  and ward != ''">and ap.ward = #{ward}</if>
+            <if test="createBy != null ">and ap.create_by = #{createBy}</if>
+            <if test="createTime != null ">and ap.create_time = #{createTime}</if>
+            <if test="updateBy != null ">and ap.update_by = #{updateBy}</if>
+            <if test="updateTime != null ">and ap.update_time = #{updateTime}</if>
+            <if test="remark != null  and remark != ''">and ap.remark = #{remark}</if>
+            <if test="delFlag != null  and delFlag != ''">and ap.del_flag = #{delFlag}</if>
+            <if test="userId != null">and ap.user_id = #{userId}</if>
+            <if test="imageType != null">and ap.image_type = #{imageType}</if>
+            <if test="dataSet != null">and ap.data_set = #{dataSet}</if>
+            <if test="dataTag != null">
+                <bind name="dataArray" value="dataTag.split(',')"/>
+                <!-- 将逗号分隔的字符串转换为数组 -->
+                <foreach item="item" index="index" collection="dataArray" open="and ("
+                         separator=" AND " close=")">
+                    FIND_IN_SET(#{item}, ap.data_tag) > 0
+                </foreach>
+            </if>
+            <if test="stateList != null and stateList.size() > 0">
+                and ap.annotation_state in
+                <foreach item="item" collection="stateList" open="(" separator="," close=")">
+                    #{item}
+                </foreach>
+            </if>
+        </where>
+    </select>
+
+    <select id="selectAnaPatientById" parameterType="Long" resultMap="AnaPatientResult">
+        <include refid="selectAnaPatientVo"/>
+        where id = #{id}
+    </select>
+    <select id="selectAnaPatientsList" parameterType="AnaPatientQueryList"
+            resultType="com.ruoyi.system.domain.AnaPatient">
+        SELECT
+        ap.id,
+        ap.patient_name as patientName,
+        ap.admission_number as admissionNumber,
+        ap.pathology_number as pathologyNumber,
+        ap.age,
+        ap.annotation_state as annotationState,
+        ap.verify_state as verifyState,
+        ap.check_item as checkItem,
+        ap.department,
+        ap.ward,
+        ap.create_by as createBy,
+        ap.create_time as createTime,
+        ap.update_by as updateBy,
+        ap.update_time as updateTime,
+        ap.data_tag as dataTag,
+        ap.remark,
+        ap.del_flag as delFlag,
+        ap.user_id as userId,
+        ap.image_type as imageType,
+        ap.data_set as dataSet,
+        su.real_name as realName,
+        su.nick_name as nickName,
+        ap.json_data as jsonData
+        FROM ana_patient AS ap
+        LEFT JOIN sys_user AS su ON ap.user_id = su.user_id
+        <where>
+            <if test="data == null or data.size == 0 ">
+                1!=1
+            </if>
+            <if test="data != null and data.size > 0 ">
+                <foreach collection="data" item="selectedItem" index="i"   >
+                    <if test="selectedItem.selected!=null">
+                        (
+                    </if>
+                </foreach>
+
+                <foreach collection="data" item="selectedItem" index="i"   >
+                    <if test="selectedItem.selected!=null">
+
+                        <choose>
+                            <when test="selectedItem.selected == true and i!=0">
+                                or
+                            </when>
+                            <when test="selectedItem.selected == false and i!=0">
+                                and not
+                            </when>
+                            <when test="selectedItem.selected == false and data.size==1">
+                                not
+                            </when>
+                        </choose>
+
+                        <trim  prefixOverrides="AND|OR" suffixOverrides="AND|OR" prefix=" ( " suffix=" ) ">
+                            1=1
+                            <if test="selectedItem.anaPatient.id != null">and ap.id = #{selectedItem.anaPatient.id}</if>
+                            <if test="selectedItem.anaPatient.patientName != null  and selectedItem.anaPatient.patientName != ''">and ap.patient_name like concat('%',
+                                #{selectedItem.anaPatient.patientName},
+                                '%')
+                            </if>
+                            <if test="selectedItem.anaPatient.admissionNumber != null  and selectedItem.anaPatient.admissionNumber != ''">and ap.admission_number =
+                                #{selectedItem.anaPatient.admissionNumber}
+                            </if>
+                            <if test="selectedItem.anaPatient.pathologyNumber != null  and selectedItem.anaPatient.pathologyNumber != ''">and ap.pathology_number =
+                                #{selectedItem.anaPatient.pathologyNumber}
+                            </if>
+                            <if test="selectedItem.anaPatient.age != null ">and ap.age = #{selectedItem.anaPatient.age}</if>
+                            <if test="selectedItem.anaPatient.annotationState != null  and selectedItem.anaPatient.annotationState != ''">and ap.annotation_state =
+                                #{selectedItem.anaPatient.annotationState}
+                            </if>
+                            <if test="selectedItem.anaPatient.verifyState != null  and selectedItem.anaPatient.verifyState != ''">and ap.verify_state =
+                                #{selectedItem.anaPatient.verifyState}
+                            </if>
+                            <if test="selectedItem.anaPatient.department != null  and selectedItem.anaPatient.department != ''">and ap.department =
+                                #{selectedItem.anaPatient.department}
+                            </if>
+                            <if test="selectedItem.anaPatient.checkItem != null  and selectedItem.anaPatient.checkItem != ''">and ap.check_item = #{selectedItem.anaPatient.checkItem}
+                            </if>
+                            <if test="selectedItem.anaPatient.ward != null  and selectedItem.anaPatient.ward != ''">and ap.ward = #{selectedItem.anaPatient.ward}</if>
+                            <if test="selectedItem.anaPatient.createBy != null ">and ap.create_by = #{selectedItem.anaPatient.createBy}</if>
+                            <if test="selectedItem.anaPatient.createTime != null ">and ap.create_time = #{selectedItem.anaPatient.createTime}</if>
+                            <if test="selectedItem.anaPatient.updateBy != null ">and ap.update_by = #{selectedItem.anaPatient.updateBy}</if>
+                            <if test="selectedItem.anaPatient.updateTime != null ">and ap.update_time = #{selectedItem.anaPatient.updateTime}</if>
+                            <if test="selectedItem.anaPatient.remark != null  and selectedItem.anaPatient.remark != ''">and ap.remark = #{selectedItem.anaPatient.remark}</if>
+                            <if test="selectedItem.anaPatient.delFlag != null  and selectedItem.anaPatient.delFlag != ''">and ap.del_flag = #{selectedItem.anaPatient.delFlag}</if>
+                            <if test="selectedItem.anaPatient.userId != null">and ap.user_id = #{selectedItem.anaPatient.userId}</if>
+                            <if test="selectedItem.anaPatient.imageType != null">and ap.image_type = #{selectedItem.anaPatient.imageType}</if>
+                            <if test="selectedItem.anaPatient.dataSet != null">and ap.data_set = #{
+                            selectedItem.anaPatient.dataSet}</if>
+                            <if test="selectedItem.anaPatient.dataTagList != null">
+                                <!-- 将逗号分隔的字符串转换为数组 -->
+                                <if test="selectedItem.anaPatient.dataTagList.size>0">
+                                    <foreach item="tagItem" index="index" collection="selectedItem.anaPatient.dataTagList" open="and ("
+                                             separator=" AND " close=")">
+                                        FIND_IN_SET(#{tagItem}, ap.data_tag) > 0
+                                    </foreach>
+                                </if>
+                            </if>
+                            <if test="selectedItem.anaPatient.stateList != null and selectedItem.anaPatient.stateList!='' and selectedItem.anaPatient.stateList.size() > 0">
+                                and ap.annotation_state in
+                                <foreach item="itemState" collection="selectedItem.anaPatient.stateList" open="(" separator="," close=")">
+                                    #{itemState}
+                                </foreach>
+                            </if>
+                        </trim>
+                        )
+                    </if>
+                </foreach>
+
+                <foreach collection="data" item="selectedItem" index="i">
+                    <if test="selectedItem.selected==null and i==data.size()-1">
+                        <if test="i==0">
+                            (1!=1)
+                        </if>
+                        and
+                        <trim prefixOverrides="AND|OR" suffixOverrides="AND|OR" prefix=" ( " suffix=" ) ">
+                            1=1
+                            <if test="selectedItem.anaPatient.id != null">and ap.id = #{selectedItem.anaPatient.id}</if>
+                            <if test="selectedItem.anaPatient.patientName != null  and selectedItem.anaPatient.patientName != ''">
+                                and ap.patient_name like concat('%',
+                                #{selectedItem.anaPatient.patientName},
+                                '%')
+                            </if>
+                            <if test="selectedItem.anaPatient.admissionNumber != null  and selectedItem.anaPatient.admissionNumber != ''">and ap.admission_number =
+                                #{selectedItem.anaPatient.admissionNumber}
+                            </if>
+                            <if test="selectedItem.anaPatient.pathologyNumber != null  and selectedItem.anaPatient.pathologyNumber != ''">and ap.pathology_number =
+                                #{selectedItem.anaPatient.pathologyNumber}
+                            </if>
+                            <if test="selectedItem.anaPatient.age != null ">and ap.age = #{selectedItem.anaPatient.age}</if>
+                            <if test="selectedItem.anaPatient.annotationState != null  and selectedItem.anaPatient.annotationState != ''">and ap.annotation_state =
+                                #{selectedItem.anaPatient.annotationState}
+                            </if>
+                            <if test="selectedItem.anaPatient.verifyState != null  and selectedItem.anaPatient.verifyState != ''">and ap.verify_state =
+                                #{selectedItem.anaPatient.verifyState}
+                            </if>
+                            <if test="selectedItem.anaPatient.department != null  and selectedItem.anaPatient.department != ''">and ap.department =
+                                #{selectedItem.anaPatient.department}
+                            </if>
+                            <if test="selectedItem.anaPatient.checkItem != null  and selectedItem.anaPatient.checkItem != ''">and
+                                ap.check_item = #{
+                            selectedItem.anaPatient.checkItem}
+                            </if>
+                            <if test="selectedItem.anaPatient.ward != null  and selectedItem.anaPatient.ward != ''">and
+                                ap.ward = #{
+                            selectedItem.anaPatient.ward}</if>
+                            <if test="selectedItem.anaPatient.createBy != null ">and ap.create_by = #{
+                            selectedItem.anaPatient.createBy}</if>
+                            <if test="selectedItem.anaPatient.createTime != null ">and ap.create_time = #{
+                            selectedItem.anaPatient.createTime}</if>
+                            <if test="selectedItem.anaPatient.updateBy != null ">and ap.update_by = #{
+                            selectedItem.anaPatient.updateBy}</if>
+                            <if test="selectedItem.anaPatient.updateTime != null ">and ap.update_time = #{
+                            selectedItem.anaPatient.updateTime}</if>
+                            <if test="selectedItem.anaPatient.remark != null  and selectedItem.anaPatient.remark != ''">and
+                                ap.remark = #{
+                            selectedItem.anaPatient.remark}</if>
+                            <if test="selectedItem.anaPatient.delFlag != null  and selectedItem.anaPatient.delFlag != ''">and
+                                ap.del_flag =
+                                #{selectedItem.anaPatient.delFlag}</if>
+                            <if test="selectedItem.anaPatient.userId != null">and ap.user_id = #{
+                            selectedItem.anaPatient.userId}</if>
+                            <if test="selectedItem.anaPatient.imageType != null">and ap.image_type = #{
+                            selectedItem.anaPatient.imageType}</if>
+                            <if test="selectedItem.anaPatient.dataSet != null">and ap.data_set = #{
+                            selectedItem.anaPatient.dataSet}</if>
+                            <if test="selectedItem.anaPatient.dataTagList != null">
+                                <!-- 将逗号分隔的字符串转换为数组 -->
+                                <if test="selectedItem.anaPatient.dataTagList.size>0">
+                                    <foreach item="tagItem" index="index" collection="selectedItem.anaPatient.dataTagList" open="and ("
+                                             separator=" AND " close=")">
+                                        FIND_IN_SET(#{tagItem}, ap.data_tag) > 0
+                                    </foreach>
+                                </if>
+                            </if>
+                            <if test="selectedItem.anaPatient.stateList != null and selectedItem.anaPatient.stateList!='' and selectedItem.anaPatient.stateList.size() > 0">
+                                and ap.annotation_state in
+                                <foreach item="itemState" collection="selectedItem.anaPatient.stateList" open="(" separator="," close=")">
+                                    #{itemState}
+                                </foreach>
+                            </if>
+                        </trim>
+
+                    </if>
+                </foreach>
+
+            </if>
+
+        </where>
+
+    </select>
+    <select id="selectAnaPatientsListContrary" parameterType="AnaPatientQueryList"
+            resultType="com.ruoyi.system.domain.AnaPatient">
+        SELECT
+        ap.id,
+        ap.patient_name as patientName,
+        ap.admission_number as admissionNumber,
+        ap.pathology_number as pathologyNumber,
+        ap.age,
+        ap.annotation_state as annotationState,
+        ap.verify_state as verifyState,
+        ap.check_item as checkItem,
+        ap.department,
+        ap.ward,
+        ap.create_by as createBy,
+        ap.create_time as createTime,
+        ap.update_by as updateBy,
+        ap.update_time as updateTime,
+        ap.data_tag as dataTag,
+        ap.remark,
+        ap.del_flag as delFlag,
+        ap.user_id as userId,
+        ap.image_type as imageType,
+        ap.data_set as dataSet,
+        su.real_name as realName,
+        su.nick_name as nickName
+        FROM ana_patient AS ap
+        LEFT JOIN sys_user AS su ON ap.user_id = su.user_id
+        <where>
+            <if test="data == null or data.size == 0 ">
+                1=1
+            </if>
+            <if test="data != null and data.size > 0 ">
+                not
+                <foreach collection="data" item="selectedItem" index="i">
+                    <if test="selectedItem.selected!=null">
+                        (
+                    </if>
+                </foreach>
+
+                <foreach collection="data" item="selectedItem" index="i">
+                    <if test="selectedItem.selected!=null">
+                        <choose>
+                            <when test="selectedItem.selected == true and i!=0">
+                                or
+                            </when>
+                            <when test="selectedItem.selected == false and i!=0">
+                                and not
+                            </when>
+                            <when test="selectedItem.selected == false and data.size==1">
+                                not
+                            </when>
+                        </choose>
+                        <trim prefixOverrides="AND|OR" suffixOverrides="AND|OR" prefix=" ( " suffix=" ) ">
+                            1=1
+                            <if test="selectedItem.anaPatient.id != null">and ap.id = #{selectedItem.anaPatient.id}</if>
+                            <if test="selectedItem.anaPatient.patientName != null  and selectedItem.anaPatient.patientName != ''">
+                                and ap.patient_name like concat('%',
+                                #{selectedItem.anaPatient.patientName},
+                                '%')
+                            </if>
+                            <if test="selectedItem.anaPatient.admissionNumber != null  and selectedItem.anaPatient.admissionNumber != ''">and ap.admission_number =
+                                #{selectedItem.anaPatient.admissionNumber}
+                            </if>
+                            <if test="selectedItem.anaPatient.pathologyNumber != null  and selectedItem.anaPatient.pathologyNumber != ''">and ap.pathology_number =
+                                #{selectedItem.anaPatient.pathologyNumber}
+                            </if>
+                            <if test="selectedItem.anaPatient.age != null ">and ap.age = #{selectedItem.anaPatient.age}</if>
+                            <if test="selectedItem.anaPatient.annotationState != null  and selectedItem.anaPatient.annotationState != ''">and ap.annotation_state =
+                                #{selectedItem.anaPatient.annotationState}
+                            </if>
+                            <if test="selectedItem.anaPatient.verifyState != null  and selectedItem.anaPatient.verifyState != ''">and ap.verify_state =
+                                #{selectedItem.anaPatient.verifyState}
+                            </if>
+                            <if test="selectedItem.anaPatient.department != null  and selectedItem.anaPatient.department != ''">and ap.department =
+                                #{selectedItem.anaPatient.department}
+                            </if>
+                            <if test="selectedItem.anaPatient.checkItem != null  and selectedItem.anaPatient.checkItem != ''">and
+                                ap.check_item = #{
+                            selectedItem.anaPatient.checkItem}
+                            </if>
+                            <if test="selectedItem.anaPatient.ward != null  and selectedItem.anaPatient.ward != ''">and
+                                ap.ward = #{
+                            selectedItem.anaPatient.ward}</if>
+                            <if test="selectedItem.anaPatient.createBy != null ">and ap.create_by = #{
+                            selectedItem.anaPatient.createBy}</if>
+                            <if test="selectedItem.anaPatient.createTime != null ">and ap.create_time = #{
+                            selectedItem.anaPatient.createTime}</if>
+                            <if test="selectedItem.anaPatient.updateBy != null ">and ap.update_by = #{
+                            selectedItem.anaPatient.updateBy}</if>
+                            <if test="selectedItem.anaPatient.updateTime != null ">and ap.update_time = #{
+                            selectedItem.anaPatient.updateTime}</if>
+                            <if test="selectedItem.anaPatient.remark != null  and selectedItem.anaPatient.remark != ''">and
+                                ap.remark = #{
+                            selectedItem.anaPatient.remark}</if>
+                            <if test="selectedItem.anaPatient.delFlag != null  and selectedItem.anaPatient.delFlag != ''">and
+                                ap.del_flag =
+                                #{selectedItem.anaPatient.delFlag}</if>
+                            <if test="selectedItem.anaPatient.userId != null">and ap.user_id = #{
+                            selectedItem.anaPatient.userId}</if>
+                            <if test="selectedItem.anaPatient.imageType != null">and ap.image_type = #{
+                            selectedItem.anaPatient.imageType}</if>
+                            <if test="selectedItem.anaPatient.dataSet != null">and ap.data_set = #{
+                            selectedItem.anaPatient.dataSet}</if>
+                            <if test="selectedItem.anaPatient.dataTagList != null">
+                                <!-- 将逗号分隔的字符串转换为数组 -->
+                                <if test="selectedItem.anaPatient.dataTagList.size>0">
+                                    <foreach item="tagItem" index="index" collection="selectedItem.anaPatient.dataTagList" open="and ("
+                                             separator=" AND " close=")">
+                                        FIND_IN_SET(#{tagItem}, ap.data_tag) > 0
+                                    </foreach>
+                                </if>
+                            </if>
+                            <if test="selectedItem.anaPatient.stateList != null and selectedItem.anaPatient.stateList!='' and selectedItem.anaPatient.stateList!='' and selectedItem.anaPatient.stateList.size() > 0">
+                                and ap.annotation_state in
+                                <foreach item="itemState" collection="selectedItem.anaPatient.stateList" open="(" separator="," close=")">
+                                    #{itemState}
+                                </foreach>
+                            </if>
+                        </trim>
+                        )
+                    </if>
+                </foreach>
+
+
+                <foreach collection="data" item="selectedItem" index="i">
+                    <if test="selectedItem.selected==null and i==data.size()-1">
+                        <if test="i==0">
+                            (1!=1)
+                        </if>
+                        and
+                        <trim prefixOverrides="AND|OR" suffixOverrides="AND|OR" prefix=" ( " suffix=" ) ">
+                            1=1
+                            <if test="selectedItem.anaPatient.id != null">and ap.id = #{selectedItem.anaPatient.id}</if>
+                            <if test="selectedItem.anaPatient.patientName != null  and selectedItem.anaPatient.patientName != ''">
+                                and ap.patient_name like concat('%',
+                                #{selectedItem.anaPatient.patientName},
+                                '%')
+                            </if>
+                            <if test="selectedItem.anaPatient.admissionNumber != null  and selectedItem.anaPatient.admissionNumber != ''">and ap.admission_number =
+                                #{selectedItem.anaPatient.admissionNumber}
+                            </if>
+                            <if test="selectedItem.anaPatient.pathologyNumber != null  and selectedItem.anaPatient.pathologyNumber != ''">and ap.pathology_number =
+                                #{selectedItem.anaPatient.pathologyNumber}
+                            </if>
+                            <if test="selectedItem.anaPatient.age != null ">and ap.age = #{selectedItem.anaPatient.age}</if>
+                            <if test="selectedItem.anaPatient.annotationState != null  and selectedItem.anaPatient.annotationState != ''">and ap.annotation_state =
+                                #{selectedItem.anaPatient.annotationState}
+                            </if>
+                            <if test="selectedItem.anaPatient.verifyState != null  and selectedItem.anaPatient.verifyState != ''">and ap.verify_state =
+                                #{selectedItem.anaPatient.verifyState}
+                            </if>
+                            <if test="selectedItem.anaPatient.department != null  and selectedItem.anaPatient.department != ''">and ap.department =
+                                #{selectedItem.anaPatient.department}
+                            </if>
+                            <if test="selectedItem.anaPatient.checkItem != null  and selectedItem.anaPatient.checkItem != ''">and
+                                ap.check_item = #{
+                            selectedItem.anaPatient.checkItem}
+                            </if>
+                            <if test="selectedItem.anaPatient.ward != null  and selectedItem.anaPatient.ward != ''">and
+                                ap.ward = #{
+                            selectedItem.anaPatient.ward}</if>
+                            <if test="selectedItem.anaPatient.createBy != null ">and ap.create_by = #{
+                            selectedItem.anaPatient.createBy}</if>
+                            <if test="selectedItem.anaPatient.createTime != null ">and ap.create_time = #{
+                            selectedItem.anaPatient.createTime}</if>
+                            <if test="selectedItem.anaPatient.updateBy != null ">and ap.update_by = #{
+                            selectedItem.anaPatient.updateBy}</if>
+                            <if test="selectedItem.anaPatient.updateTime != null ">and ap.update_time = #{
+                            selectedItem.anaPatient.updateTime}</if>
+                            <if test="selectedItem.anaPatient.remark != null  and selectedItem.anaPatient.remark != ''">and
+                                ap.remark = #{
+                            selectedItem.anaPatient.remark}</if>
+                            <if test="selectedItem.anaPatient.delFlag != null  and selectedItem.anaPatient.delFlag != ''">and
+                                ap.del_flag =
+                                #{selectedItem.anaPatient.delFlag}</if>
+                            <if test="selectedItem.anaPatient.userId != null">and ap.user_id = #{
+                            selectedItem.anaPatient.userId}</if>
+                            <if test="selectedItem.anaPatient.imageType != null">and ap.image_type = #{
+                            selectedItem.anaPatient.imageType}</if>
+                            <if test="selectedItem.anaPatient.dataSet != null">and ap.data_set = #{
+                            selectedItem.anaPatient.dataSet}</if>
+                            <if test="selectedItem.anaPatient.dataTagList != null">
+                                <!-- 将逗号分隔的字符串转换为数组 -->
+                                <if test="selectedItem.anaPatient.dataTagList.size>0">
+                                    <foreach item="tagItem" index="index" collection="selectedItem.anaPatient.dataTagList" open="and ("
+                                             separator=" AND " close=")">
+                                        FIND_IN_SET(#{tagItem}, ap.data_tag) > 0
+                                    </foreach>
+                                </if>
+                            </if>
+                            <if test="selectedItem.anaPatient.stateList != null and selectedItem.anaPatient.stateList!='' and selectedItem.anaPatient.stateList.size() > 0">
+                                and ap.annotation_state in
+                                <foreach item="itemState" collection="selectedItem.anaPatient.stateList" open="(" separator="," close=")">
+                                    #{itemState}
+                                </foreach>
+                            </if>
+                        </trim>
+                    </if>
+                </foreach>
+
+            </if>
+
+        </where>
+
+    </select>
+
+
+
+
+    <insert id="insertAnaPatient" useGeneratedKeys="true" parameterType="AnaPatient" keyProperty="id">
+        insert into ana_patient
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="id != null">id,</if>
+            <if test="patientName != null">patient_name,</if>
+            <if test="admissionNumber != null">admission_number,</if>
+            <if test="pathologyNumber != null">pathology_number,</if>
+            <if test="age != null">age,</if>
+            <if test="annotationState != null">annotation_state,</if>
+            <if test="verifyState != null">verify_state,</if>
+            <if test="department != null">department,</if>
+            <if test="checkItem != null">check_item,</if>
+            <if test="ward != null">ward,</if>
+            <if test="createBy != null">create_by,</if>
+            <if test="createTime != null">create_time,</if>
+            <if test="updateBy != null">update_by,</if>
+            <if test="updateTime != null">update_time,</if>
+            <if test="remark != null">remark,</if>
+            <if test="imageType != null">image_type,</if>
+            <if test="delFlag != null and delFlag != ''">del_flag,</if>
+            <if test="dataTag != null">data_tag,</if>
+            <if test="jsonData!=null">json_data,</if>
+        </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="id != null">#{id},</if>
+            <if test="patientName != null">#{patientName},</if>
+            <if test="admissionNumber != null">#{admissionNumber},</if>
+            <if test="pathologyNumber != null">#{pathologyNumber},</if>
+            <if test="age != null">#{age},</if>
+            <if test="annotationState != null">#{annotationState},</if>
+            <if test="verifyState != null">#{verifyState},</if>
+            <if test="department != null">#{department},</if>
+            <if test="checkItem != null">#{checkItem},</if>
+            <if test="ward != null">#{ward},</if>
+            <if test="createBy != null">#{createBy},</if>
+            <if test="createTime != null">#{createTime},</if>
+            <if test="updateBy != null">#{updateBy},</if>
+            <if test="updateTime != null">#{updateTime},</if>
+            <if test="remark != null">#{remark},</if>
+            <if test="imageType != null">#{imageType},</if>
+            <if test="dataSet != null">#{dataSet},</if>
+            <if test="delFlag != null and delFlag != ''">#{delFlag},</if>
+            <if test="dataTag != null">#{dataTag},</if>
+            <if test="jsonData != null">#{jsonData},</if>
+
+        </trim>
+    </insert>
+    <insert id="insertAnaPatientBatch">
+
+    </insert>
+
+    <update id="updateAnaPatient" parameterType="AnaPatient">
+        update ana_patient
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="patientName != null">patient_name = #{patientName},</if>
+            <if test="admissionNumber != null">admission_number = #{admissionNumber},</if>
+            <if test="pathologyNumber != null">pathology_number = #{pathologyNumber},</if>
+            <if test="age != null">age = #{age},</if>
+            <if test="annotationState != null">annotation_state = #{annotationState},</if>
+            <if test="verifyState != null">verify_state = #{verifyState},</if>
+            <if test="department != null">department = #{department},</if>
+            <if test="checkItem != null">check_item = #{checkItem},</if>
+            <if test="ward != null">ward = #{ward},</if>
+            <if test="createBy != null">create_by = #{createBy},</if>
+            <if test="createTime != null">create_time = #{createTime},</if>
+            <if test="updateBy != null">update_by = #{updateBy},</if>
+            <if test="updateTime != null">update_time = #{updateTime},</if>
+            <if test="remark != null">remark = #{remark},</if>
+            <if test="delFlag != null and delFlag != ''">del_flag = #{delFlag},</if>
+            <if test="dataTag != null">data_tag = #{dataTag},</if>
+            <if test="dataSet != null">data_set = #{dataSet},</if>
+            <if test="jsonData != null">json_data = #{jsonData},</if>
+
+            user_id = #{userId},
+        </trim>
+        where id = #{id}
+    </update>
+
+    <delete id="deleteAnaPatientById" parameterType="Long">
+        delete
+        from ana_patient
+        where id = #{id}
+    </delete>
+
+    <delete id="deleteAnaPatientByIds" parameterType="String">
+        delete from ana_patient where id in
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+
+    <select id="selectAnaPatientListUnMarked" parameterType="AnaPatient" resultType="AnaPatient">
+        SELECT
+        ap.id,
+        ap.patient_name as patientName,
+        ap.admission_number as admissionNumber,
+        ap.pathology_number as pathologyNumber,
+        ap.age,
+        ap.annotation_state as annotationState,
+        ap.verify_state as verifyState,
+        ap.check_item as checkItem,
+        ap.department,
+        ap.ward,
+        ap.create_by as createBy,
+        ap.create_time as createTime,
+        ap.update_by as updateBy,
+        ap.update_time as updateTime,
+        ap.data_tag as dataTag,
+        ap.remark,
+        ap.del_flag as delFlag,
+        ap.user_id as userId,
+        ap.image_type as imageType,
+        su.real_name as realName,
+        su.nick_name as nickName
+        FROM ana_patient AS ap
+        LEFT JOIN sys_user AS su ON ap.user_id = su.user_id
+        <where>
+
+            <trim prefix="NOT(" suffix=")" prefixOverrides="AND">
+                AND NOT (
+                ap.annotation_state in (0,1)
+                )
+                <if test="updateTime != null ">
+                    and ap.update_time &lt; #{updateTime}
+                </if>
+            </trim>
+            AND ((SELECT count(*) FROM ana_section as ass WHERE ap.id=ass.patient_id)>0)
+            <trim prefix="AND (" suffix=")" prefixOverrides="AND">
+                <if test="checkItem != null and checkItem != ''">
+                    and ap.check_item = #{checkItem}
+                </if>
+                <if test="ward != null  and ward != ''">
+                    and ap.ward = #{ward}
+                </if>
+                <if test="remark != null  and remark != ''">
+                    and ap.remark = #{remark}
+                </if>
+                <if test="delFlag != null  and delFlag != ''">
+                    and ap.del_flag = #{delFlag}
+                </if>
+                <if test="userId != null">
+                    and ap.user_id = #{userId}
+                </if>
+                <if test="imageType != null">
+                    and ap.image_type = #{imageType}
+                </if>
+                <if test="dataSet != null">
+                    and ap.data_set = #{dataSet}
+                </if>
+                <if test="dataTag != null">
+                    <bind name="dataArray" value="dataTag.split(',')"/>
+                    <!-- 将逗号分隔的字符串转换为数组 -->
+                    <foreach item="item" index="index" collection="dataArray" open="and ("
+                             separator=" AND " close=")">
+                        FIND_IN_SET(#{item}, ap.data_tag) > 0
+                    </foreach>
+                </if>
+            </trim>
+
+        </where>
+    </select>
+</mapper>

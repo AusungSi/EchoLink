@@ -1,0 +1,13 @@
+cmake_minimum_required(VERSION 3.16)
+project(EcholinkPlatform)
+
+# 找到Slicer依赖
+find_package(Slicer REQUIRED)
+include(${Slicer_USE_FILE})
+
+# 声明脚本化模块（直接指向根目录的py文件）
+slicerMacroBuildScriptedModule(
+  NAME EcholinkPlatform
+  SCRIPTS ${CMAKE_CURRENT_SOURCE_DIR}/EcholinkPlatform.py  # 关键：路径改为根目录的py文件
+  RESOURCES ""
+)

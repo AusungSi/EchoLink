@@ -1,0 +1,21 @@
+@font-face {
+  font-family: "iconfont"; /* Project id 4558936 */
+  src: url('iconfont.woff2?t=1716452094927') format('woff2'),
+       url('iconfont.woff?t=1716452094927') format('woff'),
+       url('iconfont.ttf?t=1716452094927') format('truetype');
+}
+
+.iconfont {
+  font-family: "iconfont" !important;
+  font-size: 17px;
+  font-style: normal;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  padding: 2px 5px 0 0 ;
+}
+
+.icon-shujujiguanli:before {
+  content: "\e602";
+}
+@import "//at.alicdn.com/t/c/font_4558936_6hvyp2yqzni.css";
+

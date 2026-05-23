@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.system.mapper.AnaFormMapper">
+
+    <resultMap type="AnaForm" id="AnaFormResult">
+        <result property="id" column="id"/>
+        <result property="patientId" column="patient_id"/>
+        <result property="sectionId" column="section_id"/>
+        <result property="createBy" column="create_by"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateBy" column="update_by"/>
+        <result property="updateTime" column="update_time"/>
+        <result property="remark" column="remark"/>
+        <result property="delFlag" column="del_flag"/>
+        <result property="jsonData" column="json_data"/>
+    </resultMap>
+
+    <sql id="selectAnaFormVo">
+        select id,
+               patient_id,
+               section_id,
+               create_by,
+               create_time,
+               update_by,
+               update_time,
+               remark,
+               del_flag,
+               json_data
+        from ana_form
+    </sql>
+
+    <select id="selectAnaFormList" parameterType="AnaForm" resultMap="AnaFormResult">
+        <include refid="selectAnaFormVo"/>
+        <where>
+            <if test="patientId != null ">and patient_id = #{patientId}</if>
+            <if test="sectionId != null ">and section_id = #{sectionId}</if>
+            <if test="createBy != null ">and create_by = #{createBy}</if>
+            <if test="createTime != null ">and create_time = #{createTime}</if>
+            <if test="updateBy != null ">and update_by = #{updateBy}</if>
+            <if test="updateTime != null ">and update_time = #{updateTime}</if>
+            <if test="remark != null  and remark != ''">and remark = #{remark}</if>
+            <if test="delFlag != null  and delFlag != ''">and del_flag = #{delFlag}</if>
+        </where>
+    </select>
+
+    <select id="selectAnaFormById" parameterType="Long" resultMap="AnaFormResult">
+        <include refid="selectAnaFormVo"/>
+        where id = #{id}
+    </select>
+
+    <insert id="insertAnaForm" parameterType="AnaForm" useGeneratedKeys="true" keyProperty="id">
+        insert into ana_form
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="patientId != null">patient_id,</if>
+            <if test="sectionId != null">section_id,</if>
+            <if test="createBy != null">create_by,</if>
+            <if test="createTime != null">create_time,</if>
+            <if test="updateBy != null">update_by,</if>
+            <if test="updateTime != null">update_time,</if>
+            <if test="remark != null">remark,</if>
+            <if test="delFlag != null and delFlag != ''">del_flag,</if>
+        </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="patientId != null">#{patientId},</if>
+            <if test="sectionId != null">#{sectionId},</if>
+            <if test="createBy != null">#{createBy},</if>
+            <if test="createTime != null">#{createTime},</if>
+            <if test="updateBy != null">#{updateBy},</if>
+            <if test="updateTime != null">#{updateTime},</if>
+            <if test="remark != null">#{remark},</if>
+            <if test="delFlag != null and delFlag != ''">#{delFlag},</if>
+        </trim>
+    </insert>
+
+    <update id="updateAnaForm" parameterType="AnaForm">
+        update ana_form
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="patientId != null">patient_id = #{patientId},</if>
+            <if test="sectionId != null">section_id = #{sectionId},</if>
+            <if test="createBy != null">create_by = #{createBy},</if>
+            <if test="createTime != null">create_time = #{createTime},</if>
+            <if test="updateBy != null">update_by = #{updateBy},</if>
+            <if test="updateTime != null">update_time = #{updateTime},</if>
+            <if test="remark != null">remark = #{remark},</if>
+            <if test="delFlag != null and delFlag != ''">del_flag = #{delFlag},</if>
+        </trim>
+        where id = #{id}
+    </update>
+
+    <delete id="deleteAnaFormById" parameterType="Long">
+        delete
+        from ana_form
+        where id = #{id}
+    </delete>
+
+    <delete id="deleteAnaFormByIds" parameterType="String">
+        delete from ana_form where id in
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+    <delete id="deleteAnaFormByList">
+        delete from ana_form where id in
+        <foreach item="id" collection="list" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+
+    <insert id="saveList">
+        insert into ana_form
+        (id,patient_id,section_id,json_data,create_by) VALUES
+        <foreach collection="list" separator="," item="item">
+            (#{item.id},#{item.patientId},#{item.sectionId},#{item.jsonData},#{item.createBy})
+        </foreach>
+        on duplicate key update
+        patient_id = VALUES(patient_id),
+        section_id = VALUES(section_id),
+        json_data = VALUES(json_data),
+        create_by = VALUES(create_by)
+    </insert>
+</mapper>

@@ -1,0 +1,15 @@
+apscheduler:APScheduler
+flask:flask
+flask_cors:Flask_Cors
+numpy:numpy
+cv2:opencv-python
+pandas:pandas
+PIL:pillow
+radiomics:pyradiomics==3.1.0
+yaml:pyyaml
+requests:requests
+rpy2:rpy2==3.5.0
+skimage:scikit_image
+scipy:scipy
+six:six
+tqdm:tqdm

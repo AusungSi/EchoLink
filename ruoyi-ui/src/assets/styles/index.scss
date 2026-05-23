@@ -1,0 +1,549 @@
+@import './variables.scss';
+@import './mixin.scss';
+@import './transition.scss';
+@import './element-ui.scss';
+@import './sidebar.scss';
+@import './btn.scss';
+
+body {
+  height: 100%;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  font-family: Helvetica Neue, Helvetica, PingFang SC, Hiragino Sans GB, Microsoft YaHei, Arial, sans-serif;
+  background: transparent;
+  scrollbar-arrow-color: $shell-bg-elevated;
+  scrollbar-face-color: $shell-scrollbar-thumb;
+  scrollbar-shadow-color: $shell-bg-page;
+}
+::-webkit-scrollbar {
+  width: 5px; /* 纵向滚动条*/
+  height: 5px; /* 横向滚动条 */
+  background-color: $shell-bg-page;
+}
+
+/*定义滚动条轨道 内阴影*/
+::-webkit-scrollbar-track {
+  box-shadow: inset 0 0 6px rgba(0, 0, 0, 0);
+  background-color: $shell-bg-page;
+}
+
+/*定义滑块 内阴影*/
+::-webkit-scrollbar-thumb {
+  box-shadow: inset 0 0 6px rgba(0, 0, 0, 0);
+  background-color: $shell-scrollbar-thumb;
+  border-radius: 10px;
+}
+label {
+  font-weight: 700;
+}
+
+html {
+  height: 100%;
+  box-sizing: border-box;
+  @include echolink-page-atmosphere;
+}
+
+#app {
+  height: 100%;
+  background: transparent;
+}
+
+/* 透出 html 上的氛围底；卡片/表格仍用实色块，层次不变 */
+.el-container,
+.el-main {
+  background-color: transparent;
+  color: $shell-text-primary;
+}
+
+*,
+*:before,
+*:after {
+  box-sizing: inherit;
+}
+
+.no-padding {
+  padding: 0px !important;
+}
+
+.padding-content {
+  padding: 4px 0;
+}
+
+a:focus,
+a:active {
+  outline: none;
+}
+
+a,
+a:focus,
+a:hover {
+  cursor: pointer;
+  color: inherit;
+  text-decoration: none;
+}
+
+div:focus {
+  outline: none;
+}
+
+.fr {
+  float: right;
+}
+
+.fl {
+  float: left;
+}
+
+.pr-5 {
+  padding-right: 5px;
+}
+
+.pl-5 {
+  padding-left: 5px;
+}
+
+.block {
+  display: block;
+}
+
+.pointer {
+  cursor: pointer;
+}
+
+.inlineBlock {
+  display: block;
+}
+
+.clearfix {
+  &:after {
+    visibility: hidden;
+    display: block;
+    font-size: 0;
+    content: " ";
+    clear: both;
+    height: 0;
+  }
+}
+
+aside {
+  //background: #eef1f6;
+  padding: 8px 24px;
+  margin-bottom: 20px;
+  border-radius: 2px;
+  display: block;
+  line-height: 32px;
+  font-size: 16px;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif;
+  color: #2c3e50;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+
+  a {
+    color: #337ab7;
+    cursor: pointer;
+
+    &:hover {
+      color: rgb(32, 160, 255);
+    }
+  }
+}
+
+//main-container全局样式
+.app-container {
+  padding: 20px 40px 20px 40px;
+  background-color: $shell-bg-card;
+  border: 1px solid $shell-cyan-glow-border;
+  border-radius: 10px;
+  box-sizing: border-box;
+  color: $shell-text-primary;
+  box-shadow:
+    0 1px 0 rgba(0, 255, 200, 0.05) inset,
+    0 14px 40px rgba(0, 0, 0, 0.55);
+}
+
+.components-container {
+  margin: 30px 50px;
+  position: relative;
+}
+
+.pagination-container {
+  margin-top: 30px;
+}
+
+.text-center {
+  text-align: center
+}
+
+.sub-navbar {
+  height: 50px;
+  line-height: 50px;
+  position: relative;
+  width: 100%;
+  text-align: right;
+  padding-right: 20px;
+  transition: 600ms ease position;
+  background: linear-gradient(90deg, rgba(32, 182, 249, 1) 0%, rgba(32, 182, 249, 1) 0%, rgba(33, 120, 241, 1) 100%, rgba(33, 120, 241, 1) 100%);
+
+  .subtitle {
+    font-size: 20px;
+    color: #fff;
+  }
+
+  &.draft {
+    background: #d0d0d0;
+  }
+
+  &.deleted {
+    background: #d0d0d0;
+  }
+}
+
+.link-type,
+.link-type:focus {
+  color: #337ab7;
+  cursor: pointer;
+
+  &:hover {
+    color: rgb(32, 160, 255);
+  }
+}
+
+.filter-container {
+  padding: 12px 16px 14px;
+  margin-bottom: 12px;
+  background-color: $shell-bg-card;
+  border: 1px solid $shell-cyan-glow-border;
+  border-radius: 8px;
+  box-sizing: border-box;
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.48);
+
+  .filter-item {
+    display: inline-block;
+    vertical-align: middle;
+    margin-bottom: 10px;
+  }
+}
+
+/* EchoLink：深色容器 + 亮青细边 + 深投影（悬浮感） */
+.el-card {
+  background-color: $shell-bg-card;
+  border: 1px solid $shell-cyan-glow-border;
+  border-radius: 10px;
+  box-shadow:
+    0 1px 0 rgba(0, 255, 200, 0.07) inset,
+    0 6px 0 rgba(0, 0, 0, 0.25),
+    0 18px 48px rgba(0, 0, 0, 0.58),
+    0 0 40px rgba(0, 255, 194, 0.03);
+  color: $shell-text-primary;
+}
+
+.el-card__header {
+  border-bottom: 1px solid $shell-line-muted;
+  color: $shell-text-title;
+  font-weight: 600;
+}
+
+.el-page-header__content,
+.el-page-header__title {
+  color: $shell-text-title !important;
+  font-weight: 600;
+}
+
+.el-descriptions__title {
+  color: $shell-text-title !important;
+  font-weight: 600;
+}
+
+.el-main .el-dialog__title {
+  color: $shell-text-title;
+}
+
+.el-breadcrumb__inner,
+.el-breadcrumb__inner a {
+  color: $shell-text-secondary !important;
+}
+
+.el-descriptions__body {
+  background-color: transparent;
+}
+
+.el-descriptions.is-bordered {
+  border: 1px solid $shell-cyan-glow-border;
+  border-radius: 8px;
+  box-shadow:
+    0 12px 36px rgba(0, 0, 0, 0.5),
+    0 0 28px rgba(0, 255, 194, 0.04);
+}
+
+.el-descriptions-item__label.is-bordered-label {
+  background-color: $shell-bg-elevated !important;
+  color: $shell-text-secondary !important;
+  font-weight: 500;
+  border-color: $shell-line-muted !important;
+}
+
+.el-descriptions-item__content {
+  background-color: $shell-bg-card !important;
+  color: $shell-text-primary !important;
+  border-color: $shell-line-muted !important;
+}
+
+/* 勿对 el-table 设 border-radius：与 fixed 左列/多列表格同步行高时会错位 */
+.el-table {
+  background-color: transparent;
+  color: $shell-text-primary;
+  font-size: 14px;
+  border: 1px solid $shell-cyan-glow-border;
+  border-radius: 0;
+  box-shadow:
+    0 14px 44px rgba(0, 0, 0, 0.55),
+    0 0 36px rgba(0, 255, 194, 0.035);
+}
+
+.el-main .el-table .cell {
+  line-height: 1.55;
+}
+
+.el-main .el-descriptions-item__cell {
+  font-size: 14px;
+}
+
+.el-table th.el-table__cell {
+  background-color: $shell-bg-elevated !important;
+  color: $shell-text-title !important;
+  font-weight: 600;
+  border-color: $shell-line-muted !important;
+  border-bottom-color: $shell-line-header !important;
+  vertical-align: middle;
+}
+
+.el-table td.el-table__cell {
+  background-color: $shell-bg-card !important;
+  color: $shell-text-primary !important;
+  border-color: $shell-line-muted !important;
+  vertical-align: middle;
+}
+
+/* 主表 + 左/右固定列表体须同时高亮，否则 fixed 勾选列仍底行色、主表已 hover，出现「左右行高/色块不齐」 */
+.el-table__body tr.hover-row > td.el-table__cell,
+.el-table__body tr:hover > td.el-table__cell,
+.el-table__fixed .el-table__body tr.hover-row > td.el-table__cell,
+.el-table__fixed .el-table__body tr:hover > td.el-table__cell,
+.el-table__fixed-right .el-table__body tr.hover-row > td.el-table__cell,
+.el-table__fixed-right .el-table__body tr:hover > td.el-table__cell {
+  background-color: $shell-row-hover !important;
+}
+
+.el-table--striped .el-table__body tr.el-table__row--striped td.el-table__cell,
+.el-table--striped .el-table__fixed .el-table__body tr.el-table__row--striped td.el-table__cell,
+.el-table--striped .el-table__fixed-right .el-table__body tr.el-table__row--striped td.el-table__cell {
+  background-color: $shell-bg-row-alt !important;
+}
+
+.el-table::before,
+.el-table__fixed-right::before,
+.el-table__fixed::before {
+  background-color: $shell-line-muted;
+}
+
+.el-table__fixed-right-patch {
+  background-color: $shell-bg-elevated !important;
+}
+
+/* 固定列铺实色，避免透明底与主表滚动层不同步造成「勾选列与行错位」的视觉误差 */
+.el-table__fixed,
+.el-table__fixed-right {
+  background-color: $shell-bg-card !important;
+}
+
+.el-table__fixed-header-wrapper,
+.el-table__fixed-footer-wrapper {
+  background-color: $shell-bg-elevated !important;
+}
+
+.el-table__fixed-body-wrapper {
+  background-color: $shell-bg-card !important;
+}
+
+.el-table__header-wrapper,
+.el-table__body-wrapper,
+.el-table__footer-wrapper {
+  background-color: transparent !important;
+}
+
+.el-table__empty-block {
+  min-height: 60px;
+  background-color: transparent !important;
+}
+
+.el-table__expanded-cell {
+  background-color: $shell-bg-card !important;
+}
+
+.el-input__inner,
+.el-textarea__inner {
+  background-color: $shell-bg-elevated;
+  border-color: $shell-input-border;
+  color: $shell-text-primary;
+  border-radius: 6px;
+  font-size: 14px;
+}
+
+.el-input__inner:focus,
+.el-textarea__inner:focus {
+  border-color: rgba(28, 254, 255, 0.45) !important;
+}
+
+.el-input__inner::placeholder,
+.el-textarea__inner::placeholder {
+  color: rgba(224, 224, 224, 0.45);
+}
+
+.el-input-group__append,
+.el-input-group__prepend {
+  background-color: $shell-bg-card;
+  border-color: $shell-input-border;
+  color: $shell-text-secondary;
+}
+
+.el-main .link-type,
+.el-main .link-type:focus {
+  color: $shell-accent !important;
+}
+
+.el-main .link-type:hover {
+  color: $shell-accent-bright !important;
+}
+
+.el-main .el-button--text {
+  color: $shell-accent !important;
+}
+
+.el-main .el-button--text:hover,
+.el-main .el-button--text:focus {
+  color: $shell-accent-bright !important;
+}
+
+.el-main .el-pagination {
+  font-size: 14px;
+}
+
+.el-pagination .btn-prev,
+.el-pagination .btn-next,
+.el-pagination .el-pager li {
+  background-color: transparent !important;
+  color: $shell-text-secondary !important;
+}
+
+.el-pagination .el-pager li:not(.disabled).active {
+  background-color: rgba(0, 255, 194, 0.2) !important;
+  color: $shell-text-title !important;
+  font-weight: 600;
+  box-shadow: 0 0 12px rgba(0, 255, 194, 0.12);
+}
+
+/* 若依 Layout 内联侧栏：深色块 + 亮青边 */
+.el-container > .el-aside {
+  background-color: $shell-bg-sidebar !important;
+  box-shadow:
+    inset -1px 0 0 $shell-cyan-glow-border,
+    6px 0 28px rgba(0, 0, 0, 0.45) !important;
+}
+
+.el-container > .el-aside .el-aside {
+  background-color: transparent !important;
+  box-shadow: none !important;
+}
+
+.el-container .el-aside .el-menu {
+  background-color: transparent !important;
+  border-right: none !important;
+}
+
+.el-container .el-aside .el-menu .el-menu {
+  background-color: transparent !important;
+}
+
+.el-container .el-aside .el-menu-item,
+.el-container .el-aside .el-submenu__title {
+  color: $shell-text-secondary !important;
+}
+
+.el-container .el-aside .el-menu-item i,
+.el-container .el-aside .el-submenu__title i {
+  color: $shell-accent !important;
+}
+
+.el-container .el-aside .el-menu-item.is-active {
+  color: $shell-text-title !important;
+  background-color: rgba(28, 254, 255, 0.08) !important;
+  border-left: 3px solid $shell-accent-bright;
+  font-weight: 600;
+}
+
+.el-container .el-aside .el-menu-item:hover,
+.el-container .el-aside .el-submenu__title:hover {
+  color: $shell-text-title !important;
+  background-color: rgba(0, 255, 194, 0.06) !important;
+}
+
+.el-container .el-aside .el-menu--collapse .el-menu-item.is-active {
+  border-left: none;
+  border-bottom: 2px solid $shell-accent-bright;
+}
+
+/* 主操作按钮：高对比；默认按钮：亮青细边 */
+.el-main .el-button--primary {
+  background: linear-gradient(135deg, #14c9b3 0%, #18c2c3 45%, #22d8e0 100%);
+  border: 1px solid rgba(28, 254, 255, 0.45);
+  color: #050b16 !important;
+  font-weight: 600;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+}
+
+.el-main .el-button--primary:hover,
+.el-main .el-button--primary:focus {
+  background: linear-gradient(135deg, #1cfeff 0%, #18c2c3 100%);
+  border-color: #1cfeff;
+  color: #050b16 !important;
+}
+
+.el-main .el-button--default {
+  background-color: $shell-bg-elevated;
+  border: 1px solid $shell-cyan-glow-border;
+  color: $shell-text-primary;
+}
+
+.el-main .el-button--default:hover,
+.el-main .el-button--default:focus {
+  color: $shell-text-title;
+  border-color: rgba(0, 255, 194, 0.35);
+  background-color: $shell-row-hover;
+}
+
+/* Slicer 内嵌 WebView 通常 DPI/缩放与独立浏览器不同，略抬一级字号 */
+html.slicer-embed .el-main .el-table {
+  font-size: 16px;
+}
+
+html.slicer-embed .el-main .el-table .cell {
+  line-height: 1.6;
+}
+
+html.slicer-embed .el-main .el-descriptions-item__cell {
+  font-size: 16px;
+}
+
+html.slicer-embed .el-input__inner,
+html.slicer-embed .el-textarea__inner {
+  font-size: 16px;
+}
+
+html.slicer-embed .el-main .el-pagination {
+  font-size: 15px;
+}
+
+html.slicer-embed .dataset-container {
+  font-size: 16px;
+}

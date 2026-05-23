@@ -1,0 +1,27 @@
+API_KEY: zsk123456
+BASE_URL: http://localhost:8080
+EXPORT_FOLDER: E:\data\medical-image-platform\export
+FILE_REQUEST_BASE_URL: /images
+HOST: http://localhost:5000
+IMAGE_MAX_SIZE: 16777216
+LAW: lawskernels.npy
+R_EXE_PATH: D:\Program Files\R\R-4.5.3\bin\x64\R.exe
+R_HOME: D:\Program Files\R\R-4.5.3
+R_SCRIPT_PATH: D:\Program Files\R\R-4.5.3\bin\x64\Rscript.exe
+TEMP_FOLDER: E:\data\medical-image-platform\data\temp
+UPLOAD_FOLDER: E:\data\medical-image-platform\data\image
+WEB_URL: http://localhost
+env:
+  r_path: D:\Program Files\R\R-4.5.3
+server:
+  data-server-url: http://localhost:8080
+  apikey: zsk123456
+  cache_path: E:\data\medical-image-platform\data\temp
+  host: 0.0.0.0
+  max_file_size: 16777216
+  output_path: E:\data\medical-image-platform\data\image
+  port: 5000
+  temp_path: E:\data\medical-image-platform\data\temp
+  upload_path: E:\data\medical-image-platform\data\image
+  protocol: 'http://'
+  endpoint: /

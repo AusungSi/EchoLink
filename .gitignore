@@ -1,0 +1,40 @@
+# IDE
+.idea/
+.vscode/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+Server/.venv/
+Server/.venv_runtime/
+Server/Server/.venv/
+
+# Node
+node_modules/
+ruoyi-ui/node_modules/
+ruoyi-ui/dist/
+
+# Java / Maven
+annotation-xxr/**/target/
+*.jar
+
+# Local tools and vendored runtimes
+tools/
+Server/Resources/wheels/
+Server/Server/Resources/wheels/
+
+# Local runtime / logs
+*.log
+logs/
+tmp/
+
+# Large model artifacts
+MedSAMLite/Resources/server_essentials/medsam_interface/models/
+MedSAMLite/Resources/server_essentials/medsam_interface/models.zip
+
+# OS
+Thumbs.db
+Desktop.ini

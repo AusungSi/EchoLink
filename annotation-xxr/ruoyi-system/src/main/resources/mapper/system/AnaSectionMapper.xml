@@ -1,0 +1,231 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.system.mapper.AnaSectionMapper">
+    
+    <resultMap type="AnaSection" id="AnaSectionResult">
+        <result property="id"    column="id"    />
+        <result property="patientId"    column="patient_id"    />
+        <result property="quickHash"    column="quick_hash"    />
+        <result property="url"    column="url"    />
+        <result property="thumbUrl"    column="thumb_url"    />
+        <result property="createBy"    column="create_by"    />
+        <result property="createTime"    column="create_time"    />
+        <result property="updateBy"    column="update_by"    />
+        <result property="updateTime"    column="update_time"    />
+        <result property="remark"    column="remark"    />
+        <result property="delFlag"    column="del_flag"    />
+        <result property="mode"    column="mode"    />
+
+    </resultMap>
+
+    <sql id="selectAnaSectionVo">
+        select id, patient_id, quick_hash,url,thumb_url, create_by, create_time, update_by, update_time, remark, del_flag,mode from ana_section
+    </sql>
+
+    <select id="selectAnaSectionList" parameterType="AnaSection" resultMap="AnaSectionResult">
+        <include refid="selectAnaSectionVo"/>
+        <where>  
+            <if test="patientId != null "> and patient_id = #{patientId}</if>
+            <if test="quickHash != null  and quickHash != ''"> and quick_hash = #{quickHash}</if>
+            <if test="url != null  and url != ''"> and url = #{url}</if>
+            <if test="thumbUrl != null  and thumbUrl != ''"> and thumb_url = #{thumbUrl}</if>
+            <if test="createBy != null "> and create_by = #{createBy}</if>
+            <if test="createTime != null "> and create_time = #{createTime}</if>
+            <if test="updateBy != null "> and update_by = #{updateBy}</if>
+            <if test="updateTime != null "> and update_time = #{updateTime}</if>
+            <if test="remark != null  and remark != ''"> and remark = #{remark}</if>
+            <if test="delFlag != null  and delFlag != ''"> and del_flag = #{delFlag}</if>
+        </where>
+    </select>
+    
+    <select id="selectAnaSectionById" parameterType="Long" resultMap="AnaSectionResult">
+        <include refid="selectAnaSectionVo"/>
+        where id = #{id}
+    </select>
+        
+    <insert id="insertAnaSection" parameterType="AnaSection" useGeneratedKeys="true" keyProperty="id">
+        insert into ana_section
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="patientId != null">patient_id,</if>
+            <if test="quickHash != null">quick_hash,</if>
+            <if test="url != null  and url != ''">  url, </if>
+            <if test="thumbUrl != null  and thumbUrl != ''">  thumb_url,</if>
+            <if test="createBy != null">create_by,</if>
+            <if test="createTime != null">create_time,</if>
+            <if test="updateBy != null">update_by,</if>
+            <if test="updateTime != null">update_time,</if>
+            <if test="remark != null">remark,</if>
+            <if test="delFlag != null and delFlag != ''">del_flag,</if>
+            <if test="mode != null and mode != ''">mode,</if>
+
+        </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="patientId != null">#{patientId},</if>
+            <if test="quickHash != null">#{quickHash},</if>
+            <if test="url != null  and url != ''">  #{url},</if>
+            <if test="thumbUrl != null  and thumbUrl != ''">  #{thumbUrl},</if>
+            <if test="createBy != null">#{createBy},</if>
+            <if test="createTime != null">#{createTime},</if>
+            <if test="updateBy != null">#{updateBy},</if>
+            <if test="updateTime != null">#{updateTime},</if>
+            <if test="remark != null">#{remark},</if>
+            <if test="delFlag != null and delFlag != ''">#{delFlag},</if>
+            <if test="mode != null and mode != ''">#{mode},</if>
+
+        </trim>
+    </insert>
+    <insert id="insertAnaSectionByDataset" parameterType="AnaSection" >
+        <selectKey keyProperty='id' resultType='java.lang.Long' order='AFTER'>
+            SELECT
+            id
+            from ana_section
+            where patient_id = (SELECT id FROM ana_patient WHERE data_set=#{dataset} AND pathology_number=#{pathologyNumber}) AND url=#{url};
+        </selectKey>
+        insert into ana_section
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            id,
+            patient_id,
+            <if test="quickHash != null">
+                quick_hash,
+            </if>
+            <if test="url != null  and url != ''">
+                url,
+            </if>
+            <if test="thumbUrl != null  and thumbUrl != ''">
+                thumb_url,
+            </if>
+            <if test="createBy != null">
+                create_by,
+            </if>
+            <if test="createTime != null">
+                create_time,
+            </if>
+            <if test="updateBy != null">
+                update_by,
+            </if>
+            <if test="updateTime != null">
+                update_time,
+            </if>
+            <if test="remark != null">
+                remark,
+            </if>
+            <if test="delFlag != null and delFlag != ''">
+                del_flag,
+            </if>
+            <if test="mode != null and mode != ''">
+                mode,
+            </if>
+        </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            #{id},
+            (SELECT id FROM ana_patient WHERE data_set=#{dataset} AND pathology_number=#{pathologyNumber}),
+            <if test="quickHash != null">
+                #{quickHash},
+            </if>
+            <if test="url != null  and url != ''">
+                #{url},
+            </if>
+            <if test="thumbUrl != null  and thumbUrl != ''">
+                #{thumbUrl},
+            </if>
+            <if test="createBy != null">
+                #{createBy},
+            </if>
+            <if test="createTime != null">
+                #{createTime},
+            </if>
+            <if test="updateBy != null">
+                #{updateBy},
+            </if>
+            <if test="updateTime != null">
+                #{updateTime},
+            </if>
+            <if test="remark != null">
+                #{remark},
+            </if>
+            <if test="delFlag != null and delFlag != ''">
+                #{delFlag},
+            </if>
+            <if test="mode != null and mode != ''">
+                #{mode},
+            </if>
+        </trim>
+        ON DUPLICATE KEY update
+        <trim suffixOverrides=",">
+            <if test="patientId != null">
+                patient_id = #{patientId},
+            </if>
+            <if test="quickHash != null">
+                quick_hash = #{quickHash},
+            </if>
+            <if test="url != null  and url != ''">
+                url = #{url},
+            </if>
+            <if test="thumbUrl != null  and thumbUrl != ''">
+                thumb_url = #{thumbUrl},
+            </if>
+            <if test="createBy != null">
+                create_by = #{createBy},
+            </if>
+            <if test="createTime != null">
+                create_time = #{createTime},
+            </if>
+            <if test="updateBy != null">
+                update_by = #{updateBy},
+            </if>
+            <if test="updateTime != null">
+                update_time = #{updateTime},
+            </if>
+            <if test="remark != null">
+                remark = #{remark},
+            </if>
+            <if test="delFlag != null and delFlag != ''">
+                del_flag = #{delFlag},
+            </if>
+
+            <if test="mode != null and mode != ''">
+                mode = #{mode},
+            </if>
+        </trim>
+    </insert>
+
+    <update id="updateAnaSection" parameterType="AnaSection">
+        update ana_section
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="patientId != null">patient_id = #{patientId},</if>
+            <if test="quickHash != null">quick_hash = #{quickHash},</if>
+            <if test="url != null  and url != ''">  url = #{url},</if>
+            <if test="thumbUrl != null  and thumbUrl != ''">  thumb_url = #{thumbUrl},</if>
+            <if test="createBy != null">create_by = #{createBy},</if>
+            <if test="createTime != null">create_time = #{createTime},</if>
+            <if test="updateBy != null">update_by = #{updateBy},</if>
+            <if test="updateTime != null">update_time = #{updateTime},</if>
+            <if test="remark != null">remark = #{remark},</if>
+            <if test="delFlag != null and delFlag != ''">del_flag = #{delFlag},</if>
+        </trim>
+        where id = #{id}
+    </update>
+
+    <delete id="deleteAnaSectionById" parameterType="Long">
+        delete from ana_section where id = #{id}
+    </delete>
+    <delete id="deleteAnaSectionByDatasetAndUrl" parameterType="AnaSection">
+        delete from ana_section where patient_id = (SELECT id FROM ana_patient WHERE data_set=#{dataset} AND pathology_number=#{pathologyNumber})
+        AND url = #{url}
+    </delete>
+    <delete id="deleteAnaSectionByIds" parameterType="String">
+        delete from ana_section where id in 
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+    <delete id="deleteAnaSectionByDatasetAndUrls">
+        delete from ana_section where (patient_id = (SELECT id FROM ana_patient WHERE data_set=#{dataset} AND pathology_number=#{pathologyNumber})) AND url not in
+        <foreach item="item" collection="urls" open="(" separator="," close=")">
+            #{item}
+        </foreach>
+
+    </delete>
+</mapper>

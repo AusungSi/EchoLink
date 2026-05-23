@@ -1,0 +1,32 @@
+# 
+version: '3.8'
+name: at_main
+services:
+
+  view:
+    container_name: annotation_view
+    build:
+      context: ..
+      dockerfile: deploy/DockerfileView
+    network_mode: "host"
+
+  api_python:
+    container_name: annotation_api_python
+    build:
+      context: ..
+      dockerfile: deploy/DockerfileAPIPython
+    network_mode: "host"
+    depends_on:
+      - view
+
+  api_java:
+    container_name: annotation_api_java
+    build:
+      context: ..
+      dockerfile: deploy/DockerfileAPIJava
+    network_mode: "host"
+    depends_on:
+      - view
+      - api_python
+
+# 

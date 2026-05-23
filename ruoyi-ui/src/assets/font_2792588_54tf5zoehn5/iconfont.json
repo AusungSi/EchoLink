@@ -1,0 +1,93 @@
+{
+  "id": "2792588",
+  "name": "no name",
+  "font_family": "element-icons",
+  "css_prefix_text": "el-icon-",
+  "description": "",
+  "glyphs": [
+    {
+      "icon_id": "4248077",
+      "name": "文件",
+      "font_class": "wenjian1",
+      "unicode": "e65f",
+      "unicode_decimal": 58975
+    },
+    {
+      "icon_id": "1422482",
+      "name": "integral",
+      "font_class": "integral",
+      "unicode": "e601",
+      "unicode_decimal": 58881
+    },
+    {
+      "icon_id": "4628492",
+      "name": "CSV",
+      "font_class": "CSV",
+      "unicode": "e63e",
+      "unicode_decimal": 58942
+    },
+    {
+      "icon_id": "4628501",
+      "name": "ECEL",
+      "font_class": "ECEL",
+      "unicode": "e641",
+      "unicode_decimal": 58945
+    },
+    {
+      "icon_id": "8223331",
+      "name": "文件夹",
+      "font_class": "wenjianjia",
+      "unicode": "e62e",
+      "unicode_decimal": 58926
+    },
+    {
+      "icon_id": "23949512",
+      "name": "文件",
+      "font_class": "wenjian",
+      "unicode": "ec63",
+      "unicode_decimal": 60515
+    },
+    {
+      "icon_id": "36261849",
+      "name": "自由曲线",
+      "font_class": "ziyouquxian",
+      "unicode": "e69a",
+      "unicode_decimal": 59034
+    },
+    {
+      "icon_id": "6266249",
+      "name": "椭圆形",
+      "font_class": "tuoyuanxing",
+      "unicode": "e790",
+      "unicode_decimal": 59280
+    },
+    {
+      "icon_id": "18175740",
+      "name": "圆形",
+      "font_class": "radio-on",
+      "unicode": "ea6a",
+      "unicode_decimal": 60010
+    },
+    {
+      "icon_id": "36571792",
+      "name": "画矩形",
+      "font_class": "huajuxing",
+      "unicode": "e603",
+      "unicode_decimal": 58883
+    },
+    {
+      "icon_id": "36571793",
+      "name": "画线",
+      "font_class": "huaxian",
+      "unicode": "e604",
+      "unicode_decimal": 58884
+    },
+    {
+      "icon_id": "36571796",
+      "name": "画多边形",
+      "font_class": "huaduobianxing",
+      "unicode": "e605",
+      "unicode_decimal": 58885
+    }
+  ]
+}

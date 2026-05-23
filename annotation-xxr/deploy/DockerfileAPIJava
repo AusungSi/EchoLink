@@ -1,0 +1,8 @@
+FROM openjdk:11
+COPY ruoyi-admin/target/ruoyi-admin.jar /app/ruoyi-admin.jar
+WORKDIR /app
+RUN echo "sleep 10 && java -jar ruoyi-admin.jar" >> start.sh
+EXPOSE 8000
+CMD ["java", "-jar", "ruoyi-admin.jar"]
+# CMD ["/bin/bash"]
+CMD ["sh", "start.sh"]

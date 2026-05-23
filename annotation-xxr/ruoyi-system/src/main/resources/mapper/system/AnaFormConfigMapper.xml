@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.system.mapper.AnaFormConfigMapper">
+    <resultMap type="AnaFormConfig" id="AnaFormConfigResult">
+    <result property="id" column="id"/>
+    <result property="configName" column="config_name"/>
+        <result property="formConfig" column="form_config"/>
+        <result property="userId" column="user_id"/>
+
+    </resultMap>
+    <insert id="insertAnaFormConfig" useGeneratedKeys="true"  keyProperty="id">
+        insert into ana_form_config
+
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="id != null">id,</if>
+            <if test="configName != null">config_name,</if>
+            <if test="formConfig != null">form_config,</if>
+            <if test="userId != null">user_id,</if>
+            <if test="type != null">type,</if>
+
+        </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="id != null">#{id},</if>
+            <if test="configName != null">#{configName},</if>
+            <if test="formConfig != null">#{formConfig},</if>
+            <if test="userId != null">#{userId},</if>
+            <if test="type != null">#{type},</if>
+
+        </trim>
+    </insert>
+    <update id="updateAnaFormConfig">
+        update  ana_form_config
+
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="configName != null"> config_name= #{configName},</if>
+            <if test="formConfig != null">form_config =#{formConfig},</if>
+        </trim>
+        where id = #{id}
+
+    </update>
+    <delete id="deleteAnaFormConfigId">
+        DELETE FROM ana_form_config
+        WHERE id =  #{id};
+    </delete>
+    <select id="selectAnaFormConfig" resultType="com.ruoyi.system.domain.AnaFormConfig">
+        SELECT
+        afc.id,
+        afc.config_name as configName,
+        afc.form_config as formConfig,
+        afc.user_id as userId,
+        afc.type
+        FROM ana_form_config AS afc
+        <where>
+            <if test="id != null  ">and afc.id = #{id}
+            </if>
+            <if test="configName != null  and configName != ''">and afc.config_name = #{configName}
+            </if>
+            <if test="formConfig != null">and afc.form_config = #{formConfig}
+            </if>
+            <if test="userId != null">and afc.user_id = #{userId}
+            </if>
+            <if test="type != null">and afc.type = #{type}
+            </if>
+        </where>
+
+    </select>
+</mapper>

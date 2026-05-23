@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.system.mapper.AnaTagMapper">
+    <insert id="insertAnaTag">
+        <selectKey resultType="Long" order="AFTER" keyProperty="id">
+            SELECT LAST_INSERT_ID()
+        </selectKey>
+        insert into ana_tag
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="id != null">id,</if>
+            <if test="name != null">name,</if>
+            <if test="description != null">description,</if>
+        </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="id != null">#{id},</if>
+            <if test="name != null">#{name},</if>
+            <if test="description != null">#{description},</if>
+        </trim>
+    </insert>
+    <delete id="deleteAnaTagById">
+        delete
+        from ana_tag
+        where id = #{id}
+    </delete>
+    <select id="getAllTags" resultType="com.ruoyi.system.domain.AnaTag">
+        SELECT
+        id,
+        name,
+        description
+        from
+        ana_tag
+    </select>
+
+</mapper>

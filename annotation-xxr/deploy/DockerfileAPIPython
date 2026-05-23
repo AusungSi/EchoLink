@@ -1,0 +1,16 @@
+FROM python:3.9.17-slim-bullseye
+WORKDIR /app
+# 换源
+RUN sed -i 's/deb.debian.org/mirrors.tuna.tsinghua.edu.cn/g' /etc/apt/sources.list && \
+    sed -i 's/security.debian.org/mirrors.tuna.tsinghua.edu.cn/g' /etc/apt/sources.list && \
+    apt-get update
+RUN apt-get install -y gcc openslide-tools 
+
+RUN pip config set global.index-url https://pypi.tuna.tsinghua.edu.cn/simple && \
+    pip install flask==2.0.3 flask_cors openslide-python
+
+COPY ruoyi-ui/src/views/annotation /app
+
+CMD ["python", "DeepDiagnosis.py"]
+
+EXPOSE 5000

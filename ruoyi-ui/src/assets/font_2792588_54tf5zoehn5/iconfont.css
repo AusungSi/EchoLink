@@ -1,0 +1,63 @@
+@font-face {
+  font-family: "element-icons"; /* Project id 2792588 */
+  src: url('iconfont.woff2?t=1703154952161') format('woff2'),
+       url('iconfont.woff?t=1703154952161') format('woff'),
+       url('iconfont.ttf?t=1703154952161') format('truetype');
+}
+
+.element-icons {
+  font-family: "element-icons" !important;
+  font-size: 16px;
+  font-style: normal;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.el-icon-wenjian1:before {
+  content: "\e65f";
+}
+
+.el-icon-integral:before {
+  content: "\e601";
+}
+
+.el-icon-CSV:before {
+  content: "\e63e";
+}
+
+.el-icon-ECEL:before {
+  content: "\e641";
+}
+
+.el-icon-wenjianjia:before {
+  content: "\e62e";
+}
+
+.el-icon-wenjian:before {
+  content: "\ec63";
+}
+
+.el-icon-ziyouquxian:before {
+  content: "\e69a";
+}
+
+.el-icon-tuoyuanxing:before {
+  content: "\e790";
+}
+
+.el-icon-radio-on:before {
+  content: "\ea6a";
+}
+
+.el-icon-huajuxing:before {
+  content: "\e603";
+}
+
+.el-icon-huaxian:before {
+  content: "\e604";
+}
+
+.el-icon-huaduobianxing:before {
+  content: "\e605";
+}
+
