@@ -13,6 +13,7 @@ from flask_server.utils.thread_manage import thread_pool
 from .auth import WorkflowError, java_call, require_dataset
 from .catalog import CASE_KEY, dataset_folder, decimal_id, image_catalog, public_row, under, validate_image, write_atomic
 from .workers import analysis, export_dataset, extraction, report
+from .contracts import JOB_KINDS, JOB_STATES
 
 workflow_bp = Blueprint('workflow', __name__, url_prefix='/workflow')
 _import_lock = threading.Lock()
@@ -170,6 +171,8 @@ def submit(dataset_id):
         raise WorkflowError('请求参数必须为对象')
     kind = body.get('kind')
     method = body.get('method')
+    if kind not in JOB_KINDS:
+        raise WorkflowError('不支持的任务类型')
     config = current_app.config['config'].copy()
     if kind in ('extraction', 'export'):
         rows = _selected(image_catalog(folder, dataset_id, classes), body.get('image_ids'), kind == 'extraction')
@@ -187,8 +190,6 @@ def submit(dataset_id):
         title = str(body.get('title') or 'EchoLink 统计分析报告').strip()[:120]
         notes = str(body.get('notes') or '')[:4000]
         work = lambda out, progress: report(out, stats, title, notes)
-    else:
-        raise WorkflowError('不支持的任务类型')
     uid = uuid.uuid4().hex
     path = _state_path(dataset_id, uid)
     job = {'id': uid, 'dataset_id': dataset_id, 'kind': kind, 'method': method or '',
