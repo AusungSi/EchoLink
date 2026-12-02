@@ -240,38 +240,9 @@ foreach ($item in $sampleInfos) {
   Add-Result -Results $results -Name "Dataset counts: $($dataset.name)" -Passed $pathInfoOk -Detail ($pathInfo.data | ConvertTo-Json -Compress)
   if (-not $pathInfoOk) { $overallPassed = $false }
 
-  $sampleImage = $sample.SampleImage
-  $fileComm = Invoke-Json -Method Post -Uri "$FrontendBase/api/file-comm/send-request" -Body @{
-    image_path = $sampleImage
-    dataset_id = $dataset.id
-    case_id = 'CASE_DEMO_001'
-    action = 'load_image_and_annotate'
-  }
-  $fileCommOk = ($fileComm.success -eq $true)
-  Add-Result -Results $results -Name "Frontend file-comm: $($dataset.name)" -Passed $fileCommOk -Detail ($fileComm.message)
-  if (-not $fileCommOk) { $overallPassed = $false }
+  # Native Slicer annotation is exercised separately using a synthetic ROI and the real model.
+  # This Web smoke test must not enqueue its small indexing fixtures in a running desktop app.
 
-  $annotationStart = Invoke-Json -Method Post -Uri "$PythonBase/api/annotation/start" -Body @{
-    image_path = $sampleImage
-    dataset_id = $dataset.id
-    case_id = 'CASE_DEMO_001'
-  }
-  $annotationStartOk = ($annotationStart.success -eq $true)
-  Add-Result -Results $results -Name "Annotation start: $($dataset.name)" -Passed $annotationStartOk -Detail ($annotationStart.message)
-  if (-not $annotationStartOk) { $overallPassed = $false }
-
-  $annotationBatch = Invoke-Json -Method Post -Uri "$PythonBase/api/annotation/batch" -Body @{
-    dataset_id = $dataset.id
-    items = @(
-      @{
-        image_path = $sampleImage
-        case_id = 'CASE_DEMO_001'
-      }
-    )
-  }
-  $annotationBatchOk = ($annotationBatch.success -eq $true)
-  Add-Result -Results $results -Name "Annotation batch: $($dataset.name)" -Passed $annotationBatchOk -Detail ($annotationBatch.message)
-  if (-not $annotationBatchOk) { $overallPassed = $false }
 }
 
 $summary = [pscustomobject]@{

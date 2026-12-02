@@ -1,4 +1,1 @@
-from .classicmedsam import ClassicMedSAM
-from .ovmedsam import OVMedSAMCore
-from .DAFTsam import DAFTSAMCore
-from .medficientsam import MedficientSAMCore
+"""Engine implementations are imported exclusively by the selected engine adapter."""

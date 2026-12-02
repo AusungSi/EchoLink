@@ -2220,10 +2220,10 @@ class EcholinkPlatformWidget(ScriptedLoadableModuleWidget):
         self.mode = "main"
         print("✅ [Echolink] 切换到主界面")
 
-        # 进入主界面后，嵌入数据管理 WebView（分析页已在欢迎阶段尝试预启动）
+        # Prefer Slicer's own WebWidget. It stays inside Qt and avoids Win32 HWND reparenting.
         if self.current_page == 'data':
-            print("[Echolink] 进入主界面后显示数据管理页")
-            qt.QTimer.singleShot(0, lambda: self._embed_vue_page(self.VUE_URL))
+            qt.QTimer.singleShot(100, lambda: self._create_native_slicer_webview(
+                self.embed_host, self.VUE_URL, '_native_data_webview'))
 
     # ══════════════════════════════════════
     # ── 主界面(顶栏含模块导航 + 全宽内容区) ──
@@ -2483,6 +2483,32 @@ class EcholinkPlatformWidget(ScriptedLoadableModuleWidget):
 
         return container
 
+    def _create_native_slicer_webview(self, host, url, slot_name):
+        """Use Slicer's own qSlicerWebWidget instead of embedding an external HWND."""
+        if os.environ.get('ECHOLINK_DISABLE_NATIVE_WEBVIEW') == '1':
+            return False
+        try:
+            web = getattr(self, slot_name, None)
+            if web is None:
+                web = slicer.qSlicerWebWidget()
+                web.setSizePolicy(qt.QSizePolicy.Expanding, qt.QSizePolicy.Expanding)
+                host.layout().addWidget(web)
+                setattr(self, slot_name, web)
+            web.url = qt.QUrl(url) if hasattr(qt, 'QUrl') else url
+            web.show()
+            print(f'[Echolink] Slicer 原生 WebWidget 已加载: {url}')
+            return True
+        except Exception as exc:
+            print(f'[Echolink] Slicer 原生 WebWidget 加载失败: {exc}')
+            return False
+
+    def _native_webview_for_page(self, page_id):
+        if page_id == 'data':
+            return getattr(self, '_native_data_webview', None)
+        if page_id == 'analysis':
+            return getattr(self, '_native_analysis_webview', None)
+        return None
+
     def _sync_webview_visibility(self, page_id):
         """Win32 控制 WebView 窗口显示/隐藏"""
         try:
@@ -2511,7 +2537,16 @@ class EcholinkPlatformWidget(ScriptedLoadableModuleWidget):
         self.main_stack.setCurrentIndex(page_map.get(page_id, 0))
         self.current_page = page_id
 
-        # Win32 WebView 显示/隐藏
+        # Native Qt WebWidget visibility/navigation.
+        for native_page in ('data', 'analysis'):
+            widget = self._native_webview_for_page(native_page)
+            if widget:
+                widget.setVisible(native_page == page_id)
+        if page_id == 'analysis':
+            qt.QTimer.singleShot(60, lambda: self._create_native_slicer_webview(
+                self.embed_host_analysis, self.ANALYSIS_URL, '_native_analysis_webview'))
+
+        # Legacy external-window path is retained as an explicit fallback.
         self._sync_webview_visibility(page_id)
 
         if page_id == 'data' and getattr(self, 'webview_hwnd', None):
@@ -2530,8 +2565,9 @@ class EcholinkPlatformWidget(ScriptedLoadableModuleWidget):
     # ══════════════════════════════════════
 
     # Vue网页URL（可配置）
-    VUE_URL = "http://localhost/?showSide=false"
-    ANALYSIS_URL = "http://localhost/?showSide=false&page=feature/view"
+    WEB_BASE_URL = os.environ.get("ECHOLINK_WEB_URL", "http://127.0.0.1:18001").rstrip("/")
+    VUE_URL = f"{WEB_BASE_URL}/?showSide=false"
+    ANALYSIS_URL = f"{WEB_BASE_URL}/?showSide=false&page=feature/view"
 
     def _page_data(self):
         """数据管理页 - 自动嵌入 Vue 网页"""
@@ -2592,8 +2628,20 @@ class EcholinkPlatformWidget(ScriptedLoadableModuleWidget):
             except Exception as e:
                 print(f"[Echolink] 调整窗口大小时出错: {e}")
 
-    # 使用系统Python路径（版本1的方式）
-    SYSTEM_PYTHON_PATH = r"C:\Users\admin\AppData\Local\Programs\Python\Python310\python.exe"
+    SYSTEM_PYTHON_PATH = os.environ.get('ECHOLINK_WEBVIEW_PYTHON', '')
+
+    def _webview_environment(self):
+        env = os.environ.copy()
+        for key in ('PYTHONHOME', 'PYTHONPATH', 'QT_PLUGIN_PATH', 'QT_QPA_PLATFORM_PLUGIN_PATH',
+                    'ITK_AUTOLOAD_PATH', 'SSL_CERT_FILE', 'DESKTOP_UPLOAD_TOKEN', 'DIFY_API_KEY'):
+            env.pop(key, None)
+        home = env.pop('SLICER_HOME', '')
+        if home:
+            base = os.path.normcase(os.path.abspath(home)) + os.sep
+            env['PATH'] = os.pathsep.join(item for item in env.get('PATH', '').split(os.pathsep)
+                                          if not os.path.normcase(os.path.abspath(item)).startswith(base))
+        env['PATH'] = os.path.dirname(self.SYSTEM_PYTHON_PATH) + os.pathsep + env.get('PATH', '')
+        return env
 
     def _echolink_hwnd_uint(self, h):
         """统一 HWND 数值，避免 ctypes/GetParent 与 Qt winId 符号不一致导致误判。"""
@@ -2663,6 +2711,8 @@ class EcholinkPlatformWidget(ScriptedLoadableModuleWidget):
 
     def _echolink_app_data_root(self):
         """与旧版 Qt 默认用户目录思路一致：勿用系统 Temp，避免清理临时文件后丢失登录 Cookie。"""
+        if os.environ.get('ECHOLINK_WEBVIEW_DATA_DIR'):
+            return os.environ['ECHOLINK_WEBVIEW_DATA_DIR']
         base = os.environ.get("LOCALAPPDATA") or os.environ.get("USERPROFILE")
         if not base:
             import tempfile
@@ -2763,17 +2813,16 @@ class EcholinkPlatformWidget(ScriptedLoadableModuleWidget):
                 print("[Echolink] 数据WebView已在运行，跳过重复预启动")
                 return
             import subprocess, tempfile, os
+            if not os.path.isfile(self.SYSTEM_PYTHON_PATH):
+                print('[Echolink] 未配置内嵌网页 Python；保留外部浏览器入口')
+                return
             url = self.VUE_URL
             temp_dir = tempfile.gettempdir()
             script_path = os.path.join(temp_dir, "echolink_vue_embedded.py")
             script_content = self._createPyQtWebViewScript("Echolink-Vue-Embedded")
             with open(script_path, 'w', encoding='utf-8') as f:
                 f.write(script_content)
-            env = os.environ.copy()
-            for var in ['PYTHONHOME', 'PYTHONPATH']:
-                env.pop(var, None)
-            python_dir = os.path.dirname(self.SYSTEM_PYTHON_PATH)
-            env['PATH'] = f"{python_dir};{os.path.join(python_dir,'Scripts')};{env.get('PATH','')}"
+            env = self._webview_environment()
             self.webview_process = subprocess.Popen(
                 [self.SYSTEM_PYTHON_PATH, script_path, url],
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -2809,6 +2858,9 @@ class EcholinkPlatformWidget(ScriptedLoadableModuleWidget):
             qt.QTimer.singleShot(wait_ms, self._findAndEmbedPyQtWindow)
             return
 
+        if not os.path.isfile(self.SYSTEM_PYTHON_PATH):
+            webbrowser.open(url)
+            return
         print("[Echolink] 启动独立WebView进程...")
         try:
             import subprocess, tempfile
@@ -2818,11 +2870,7 @@ class EcholinkPlatformWidget(ScriptedLoadableModuleWidget):
             with open(script_path, 'w', encoding='utf-8') as f:
                 f.write(script_content)
             print(f"[Echolink] 创建脚本: {script_path}")
-            env = os.environ.copy()
-            for var in ['PYTHONHOME', 'PYTHONPATH']:
-                env.pop(var, None)
-            python_dir = os.path.dirname(self.SYSTEM_PYTHON_PATH)
-            env['PATH'] = f"{python_dir};{os.path.join(python_dir,'Scripts')};{env.get('PATH','')}"
+            env = self._webview_environment()
             self.webview_process = subprocess.Popen(
                 [self.SYSTEM_PYTHON_PATH, script_path, url],
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -2845,11 +2893,7 @@ class EcholinkPlatformWidget(ScriptedLoadableModuleWidget):
 import sys
 import os
 
-os.environ['QT_WEBENGINE_DISABLE_SANDBOX'] = '1'
-os.environ['QTWEBENGINE_DISABLE_SANDBOX'] = '1'
-os.environ['QTWEBENGINE_CHROMIUM_FLAGS'] = '--disable-gpu --disable-software-rasterizer --disable-gpu-rasterization --disable-gpu-sandbox --disable-gpu-driver-bug-workarounds --disable-accelerated-2d-canvas --disable-accelerated-jpeg-decoding --disable-accelerated-mjpeg-decode --disable-accelerated-video-decode --disable-gpu-memory-buffer-video-frames'
-os.environ['QT_WEBENGINE_DISABLE_GPU'] = '1'
-os.environ['QTWEBENGINE_DISABLE_GPU_RASTERIZATION'] = '1'
+os.environ.setdefault('QTWEBENGINE_CHROMIUM_FLAGS', '--disable-gpu')
 
 try:
     from PyQt5.QtWidgets import QApplication, QWidget, QVBoxLayout
@@ -2899,7 +2943,15 @@ class EmbeddedWebViewWindow(QWidget):
                 except Exception:
                     pass
 
+        def _echolink_report_loaded(ok):
+            marker = os.environ.get('ECHOLINK_WEBVIEW_READY_FILE')
+            if marker:
+                import json
+                with open(marker, 'w', encoding='utf-8') as stream:
+                    json.dump(dict(loaded=bool(ok), url=self.webview.url().toString()), stream)
+
         page.loadFinished.connect(_echolink_reapply_zoom)
+        page.loadFinished.connect(_echolink_report_loaded)
         self.webview.load(QUrl(url))
 
         self._nav_path = {_nav_q}
@@ -3803,9 +3855,9 @@ if __name__ == "__main__":
         return page
 
     # Dify API 配置（与 MedicalRAG 插件保持一致）
-    DIFY_API_KEY      = "app-YG5iVBPTfbyTYsjKl2eIxr2i"
-    DIFY_APP_ID       = "6b7b4804-2020-452c-b5d1-3be6de128ab9"
-    DIFY_API_ENDPOINT = "https://api.dify.ai/v1"
+    DIFY_API_KEY = os.environ.get('DIFY_API_KEY', '')
+    DIFY_APP_ID = os.environ.get('DIFY_APP_ID', '')
+    DIFY_API_ENDPOINT = os.environ.get('DIFY_API_ENDPOINT', 'https://api.dify.ai/v1')
 
     def _qa_scrollbar_qss(self):
         """智能问答区纵向滚动条：圆角滑块、无箭头，贴近浅色「胶囊」风格并适配深色底。"""
@@ -4267,6 +4319,10 @@ if __name__ == "__main__":
 
         def do_request():
             try:
+                if not api_key:
+                    result['error'] = '请配置 DIFY_API_KEY 后再使用问答功能'
+                    result['done'] = True
+                    return
                 if requests is None:
                     result['error'] = 'requests 未安装'
                     result['done'] = True
@@ -4415,9 +4471,17 @@ if __name__ == "__main__":
 
                 def do_POST(self):
                     if self.path == '/api/annotation/batch':
+                        import hmac
+                        token = os.environ.get('DESKTOP_UPLOAD_TOKEN')
+                        if token and not hmac.compare_digest(token.encode(), self.headers.get('X-EchoLink-Desktop-Key', '').encode()):
+                            self.send_error(403)
+                            return
                         try:
                             print("[Echolink] 收到批量标注请求")
                             content_length = int(self.headers['Content-Length'])
+                            if not 0 < content_length <= 100_000:
+                                self.send_error(413)
+                                return
                             post_data = self.rfile.read(content_length)
                             request_data = json.loads(post_data.decode('utf-8'))
 
@@ -4488,17 +4552,20 @@ if __name__ == "__main__":
     def processAnnotationRequestQueue(self):
         """处理队列中的标注请求"""
         try:
-            while not self.annotation_request_queue.empty():
-                request = self.annotation_request_queue.get_nowait()
-                request_type = request.get('type')
-
-                if request_type == 'batch':
-                    items = request.get('items', [])
-                    dataset_id = request.get('dataset_id')
-                    print(f"[Echolink] 处理批量标注请求: {len(items)} 张图像")
-                    self.handleBatchAnnotation(items, dataset_id)
-                else:
-                    print(f"[Echolink] 未知请求类型: {request_type}")
+            # A later request must not replace the currently interactive ROI queue.
+            if self._annotation_smart_queue or self.batch_load_flag or self.annotation_request_queue.empty():
+                return
+            request = self.annotation_request_queue.get_nowait()
+            if request.get('type') == 'batch':
+                items = request.get('items', [])
+                print(f"[Echolink] 处理批量标注请求: {len(items)} 张图像")
+                self.batch_load_flag = True
+                try:
+                    self.handleBatchAnnotation(items, request.get('dataset_id'))
+                finally:
+                    self.batch_load_flag = False
+            else:
+                print(f"[Echolink] 未知请求类型: {request.get('type')}")
 
         except Exception as e:
             print(f"[Echolink] 处理队列异常: {e}")
@@ -4534,7 +4601,7 @@ if __name__ == "__main__":
                         try:
                             _echolink_brand_loading_top_level_windows()
                             qt.QApplication.processEvents()
-                            volume_node = slicer.util.loadVolume(image_path)
+                            volume_node = slicer.util.loadVolume(image_path, properties={"singleFile": True})
                             if volume_node:
                                 try:
                                     volume_node.SetAttribute("OriginalImagePath", image_path)

@@ -74,6 +74,9 @@ app.config.from_object(__name__)
 app.config.from_envvar('DEEPZOOM_MULTISERVER_SETTINGS', silent=True)
 app.config['ALLOWED_EXTENSIONS'] = {'png', 'jpg', 'jpeg', 'gif', 'svs'}
 app.config['MAX_CONTENT_LENGTH'] = 32 * 1024 * 1024  # 设置允许的最大响应内容长度为16MB
+from flask_server.workflow.api import workflow_bp
+
+app.register_blueprint(workflow_bp)
 app.register_blueprint(extraction_bp)
 app.register_blueprint(dataset_bp)
 app.register_blueprint(task_manage_bp)
@@ -241,8 +244,11 @@ if __name__ == '__main__':
 
     if config_file is not None:
         import yaml
-        with open(config_file, 'r', encoding='utf-8') as f:
+        with open(config_file, 'r', encoding='utf-8-sig') as f:
             opts.config_data = yaml.load(f.read(), Loader=yaml.FullLoader)
+    for key in ('RADIOMICS_PYTHON', 'RSCRIPT', 'DESKTOP_UPLOAD_TOKEN'):
+        if os.environ.get(key):
+            opts.config_data[key] = os.environ[key]
     app.config['config'] = opts.config_data
     app.config['API_KEY'] = app.config['config']['API_KEY']
     app.config['UPLOAD_FOLDER'] = app.config['config']['UPLOAD_FOLDER']

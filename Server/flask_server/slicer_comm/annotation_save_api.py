@@ -3,9 +3,11 @@
 用于将Slicer中的标注结果保存回服务器数据集
 """
 import os
+import hmac
 import re
 import numpy as np
 import json
+from pathlib import Path
 import requests
 from flask import Blueprint, request, current_app as app, jsonify
 from flask_server.utils.response_utils import response_success, response_error
@@ -15,6 +17,18 @@ from flask_server.utils.cv_utils_safe import _require_cv2
 annotation_save_bp = Blueprint('annotation-save', __name__, url_prefix='/annotation/save')
 # MedSAMLite 固定请求 /api/annotation/upload；用 Blueprint 注册，避免依赖 app.route 的辅助注册遗漏
 annotation_api_bp = Blueprint('annotation-api', __name__, url_prefix='/api/annotation')
+
+
+def _valid_desktop_token():
+    expected = app.config.get('config', {}).get('DESKTOP_UPLOAD_TOKEN')
+    received = request.headers.get('X-EchoLink-Desktop-Key', '')
+    return not expected or hmac.compare_digest(str(expected).encode(), received.encode())
+
+
+@annotation_save_bp.before_request
+def check_desktop_write():
+    if request.method == 'POST' and not _valid_desktop_token():
+        return jsonify(code=403, msg='桌面回写凭据不正确'), 403
 
 
 def resolve_dataset_id_for_backend(dataset_folder: str):
@@ -44,32 +58,23 @@ def _upload_folder():
 
 
 def parse_mask_absolute_path(mask_abs_path, upload_root=None):
-    """
-    从本机绝对路径解析 dataset_folder, category, case, modality。
-    期望 .../image/<dataset>/<C>/<P>/<modality>/mask.png
-    """
+    """Parse a per-image mask or the legacy direct mask under the configured data root."""
     if not mask_abs_path:
         return None
-    root = upload_root or _upload_folder()
     try:
-        mask_abs = os.path.abspath(os.path.normpath(mask_abs_path))
-        root_abs = os.path.abspath(os.path.normpath(root))
-    except OSError:
+        root = Path(upload_root or _upload_folder()).resolve()
+        path = Path(mask_abs_path)
+        if not path.is_absolute():
+            return None
+        parts = path.resolve().relative_to(root).parts
+    except (OSError, RuntimeError, ValueError):
         return None
-    if not mask_abs.lower().startswith(root_abs.lower()):
+    if len(parts) != 5 and not (len(parts) == 6 and parts[-2].lower() == 'mask'):
         return None
-    rel = os.path.relpath(mask_abs, root_abs)
-    parts = rel.replace("\\", "/").strip("/").split("/")
-    if len(parts) < 5:
+    filename = parts[-1].lower()
+    if not (filename == 'mask.png' or filename.startswith('mask_') and filename.endswith('.png')):
         return None
-    *head, fname = parts
-    if len(head) < 4:
-        return None
-    dataset_folder, category, case, modality = head[0], head[1], head[2], head[3]
-    fn = fname.lower()
-    if not (fn == "mask.png" or fn.startswith("mask_") and fn.endswith(".png")):
-        return None
-    return dataset_folder, category, case, modality
+    return parts[:4]
 
 
 @annotation_save_bp.route('mask', methods=['POST'])
@@ -215,6 +220,18 @@ def update_patient_annotation_status(dataset_id, category, case, modality):
         base_url = app.config['config']['BASE_URL']
         api_key = app.config['config']['API_KEY']
 
+        response = requests.put(f"{base_url}/patient/patient/api/workflowAnnotationState",
+                                params={"apiKey": api_key},
+                                json={"dataSet": str(dataset_id), "caseIndex": str(case)}, timeout=10)
+        if response.status_code != 404:
+            result = response.json()
+            if result.get('code') == 200:
+                return {'success': True, 'message': '已按案例编号更新标注状态'}
+            if result.get('code') != 404:
+                return {'success': False, 'message': result.get('msg', '更新案例状态失败')}
+        # Historic imports may have pathology numbers but no case_index.
+
+
         # 构建病理号（根据文件路径推断）
         # 需要从数据库查询该数据集的名称，或者直接查询所有患者
 
@@ -301,6 +318,8 @@ def update_patient_annotation_status(dataset_id, category, case, modality):
 
 def _api_annotation_upload_response():
     """POST multipart：file + mask_absolute_path；同步 Java 患者 annotationState。"""
+    if not _valid_desktop_token():
+        return jsonify(code=403, msg='桌面回写凭据不正确'), 403
     try:
         upload_root = app.config.get("UPLOAD_FOLDER")
         mask_abs = request.form.get("mask_absolute_path") or request.form.get("maskAbsolutePath")
@@ -311,7 +330,7 @@ def _api_annotation_upload_response():
         if not parsed:
             return jsonify({
                 "code": 500,
-                "msg": "mask 路径不在数据根目录下，或不符合 <数据集目录>/<C>/<P>/<模态>/mask.png 结构",
+                "msg": "mask 路径不在数据根目录下，或不符合 <数据集目录>/<C>/<P>/<模态>/mask/mask_*.png 结构",
                 "path": mask_abs,
                 "upload_root": upload_root,
             }), 200

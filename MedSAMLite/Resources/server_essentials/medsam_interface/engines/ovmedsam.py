@@ -10,7 +10,6 @@ from skimage import transform, io
 import openvino as ov
 from PIL import Image
 import cv2
-from segment_anything.modeling import MaskDecoder, PromptEncoder, TwoWayTransformer
 
 
 ##############################################################################################################################
@@ -276,8 +275,10 @@ class OVMedSAMCore:
         ### This should be handled during preprocessing
         ###########################################################
         # windowlization
-        wmin = np.min(arr) - 1
-        wmax = np.max(arr) + 1
+        # Widen uint8 before subtracting or adding: 0 - 1 / 255 + 1 can wrap.
+        arr = np.asarray(arr, dtype=np.float32)
+        wmin = float(np.min(arr)) - 1.0
+        wmax = float(np.max(arr)) + 1.0
         print('wmin: %g, wmax: %g'%(wmin, wmax))
         arr = np.clip(arr, wmin, wmax)
         arr = (arr - wmin) / (wmax - wmin) * 255

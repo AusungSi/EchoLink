@@ -29,18 +29,18 @@ module.exports = {
   productionSourceMap: false,
   // webpack-dev-server 相关配置
   devServer: {
-    host: '0.0.0.0',
+    host: '127.0.0.1',
     port: port,
-    open: true,
+    open: false,
     proxy: {
       // detail: https://cli.vuejs.org/config/#devserver-proxy
       "^/api/file-comm": {
-        target: 'http://127.0.0.1:15000',
+        target: process.env.ECHOLINK_PYTHON_TARGET || 'http://127.0.0.1:15000',
         changeOrigin: true,
         secure: false
       },
       "^/python": {
-        target: 'http://127.0.0.1:15000',
+        target: process.env.ECHOLINK_PYTHON_TARGET || 'http://127.0.0.1:15000',
         changeOrigin: true,
         secure: false,
         pathRewrite: {
@@ -48,7 +48,7 @@ module.exports = {
         }
       },
       [process.env.VUE_APP_BASE_API]: {
-        target: `http://127.0.0.1:18080`,
+        target: process.env.ECHOLINK_JAVA_TARGET || 'http://127.0.0.1:18080',
         changeOrigin: true,
         pathRewrite: {
           ['^' + process.env.VUE_APP_BASE_API]: ''

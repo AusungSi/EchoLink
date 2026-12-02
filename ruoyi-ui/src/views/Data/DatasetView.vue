@@ -1,12 +1,12 @@
 <script>
+import WorkflowPanel from '@/components/Workflow/WorkflowPanel.vue';
+import { getToken } from "@/utils/auth";
 import {getDataSetFileIndexes, getReIndexes, getReIndexesState} from "@/api/dataSet/fileManage";
 import * as echarts from 'echarts';
 import {nextTick} from "@vue/composition-api";
 require('@/assets/echarts/dark.js');
 
 const SLICER_BRIDGE_URL = (process.env.VUE_APP_SLICER_BRIDGE_URL || '/python').replace(/\/+$/, '');
-const PYTHON_API_URL = (process.env.VUE_APP_PYTHON_API_URL || '/python').replace(/\/+$/, '');
-const DATASET_IMAGE_ROOT = (process.env.VUE_APP_DATASET_IMAGE_ROOT || 'D:/project/kelin/runtime/image').replace(/\/+$/, '');
 
 function createEmptyDatasetIndexes() {
   return {
@@ -22,6 +22,7 @@ function createEmptyDatasetIndexes() {
 
 export default {
   name: "DatasetView",
+  components: { WorkflowPanel },
   props:{
     dataset:Object,
   },
@@ -33,13 +34,14 @@ export default {
   data(){
     return {
       loading:false,
+      showWorkflow: false,
       datasetIndexes:createEmptyDatasetIndexes(),
       reIndexProgress:0,
       showProgress:false,
       filterText:undefined,
       defaultProps: {
         children: 'children',
-        label: 'name'
+        label: data => data.displayName || data.name
       },
       changeTableFun:()=>{}
     }
@@ -54,110 +56,40 @@ export default {
     })
   },
   methods:{
-    // 批量一键智能标注
-    async batchAnnotateSelected() {
-      try {
-        const checked = this.$refs.tree.getCheckedNodes(true);
-        const imageItems = [];
-        for (const data of checked) {
-          if (data && data.type === 'image') {
-            const info = this.getPathInfoForData(data);
-            if (info && info.serverPath && info.caseId) {
-              imageItems.push(info);
-            }
-          }
-        }
-
-        if (imageItems.length === 0) {
-          this.$message.warning('请先在文件树中勾选要标注的图像');
-          return;
-        }
-
-        const resp = await fetch(`${SLICER_BRIDGE_URL}/api/annotation/batch`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            dataset_id: this.dataset.id,
-            auto_segment: true,
-            items: imageItems,
-            timestamp: Date.now()
-          })
-        });
-
-        if (resp.ok) {
-          const result = await resp.json();
-          this.$message.success(result.message || `已发送 ${imageItems.length} 张图像到Slicer`);
-        } else {
-          throw new Error(`HTTP ${resp.status}`);
-        }
-      } catch (e) {
-        console.error('批量标注失败:', e);
-        this.$message.error(`批量标注失败: ${e.message}`);
+    async submitAnnotation(endpoint, body) {
+      const response = await fetch(`${SLICER_BRIDGE_URL}/api/annotation/${endpoint}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },
+        body: JSON.stringify({ dataset_id: this.dataset.id, ...body })
+      });
+      const result = await response.json();
+      if (!response.ok || result.success !== true) {
+        throw new Error(result.message || `HTTP ${response.status}`);
       }
+      this.$message.success(result.message);
     },
-
-    // 从数据对象反推完整路径与caseId
-    getPathInfoForData(targetData) {
-      const state = { found: false, pathParts: [], caseId: null, classId: null, modeId: null };
-      const dfs = (node, acc) => {
-        if (!node) return false;
-        const nextAcc = acc.concat([node]);
-        if (node === targetData) {
-          state.found = true;
-          state.pathParts = nextAcc.map(n => n.name);
-          return true;
-        }
-        if (Array.isArray(node.children)) {
-          for (const child of node.children) {
-            if (dfs(child, nextAcc)) return true;
+    async batchAnnotateSelected() {
+      const paths = [];
+      const visit = (nodes, parts) => {
+        for (const node of nodes || []) {
+          const path = [...parts, node.name];
+          if (node.type === 'image' && checked.has(node)) {
+            paths.push({ relative_path: path.join('/') });
           }
+          visit(node.children, path);
         }
-        return false;
       };
-
-      for (const root of (this.datasetIndexes.fileTree || [])) {
-        if (dfs(root, [])) break;
+      const checked = new Set(this.$refs.tree.getCheckedNodes(true));
+      visit(this.datasetIndexes.fileTree, []);
+      if (!paths.length) {
+        this.$message.warning('请先在文件树中勾选要标注的图像');
+        return;
       }
-
-      if (!state.found || state.pathParts.length === 0) return null;
-
-      // 推断case/class/mode
-      const pathNodes = [];
-      // 再次沿路径收集类型信息
-      const collect = (node, acc, idx) => {
-        if (!node) return;
-        const name = state.pathParts[idx];
-        // 在兄弟节点中匹配该name拿到完整对象
-        let match = null;
-        if (acc.length === 0) {
-          match = (this.datasetIndexes.fileTree || []).find(n => n.name === name);
-        } else {
-          const parent = acc[acc.length - 1];
-          match = (parent.children || []).find(n => n.name === name);
-        }
-        if (match) {
-          pathNodes.push(match);
-          if (match.type === 'case' && !state.caseId) state.caseId = match.name;
-          if (match.type === 'class' && !state.classId) state.classId = match.name;
-          if (match.type === 'mode' && !state.modeId) state.modeId = match.name;
-          if (idx + 1 < state.pathParts.length) collect(match, acc.concat([match]), idx + 1);
-        }
-      };
-      collect(null, [], 0);
-
-      // 去掉根为数据集名
-      const parts = state.pathParts.slice();
-      if (parts.length > 0 && parts[0] === this.dataset.name) parts.shift();
-      const datasetHexId = BigInt(this.dataset.id).toString(16).toUpperCase();
-      const relativePath = parts.join('/');
-      const serverPath = `${DATASET_IMAGE_ROOT}/${datasetHexId}/${relativePath}`;
-
-      return {
-        serverPath,
-        caseId: state.caseId || 'unknown',
-        classId: state.classId || 'unknown',
-        modeId: state.modeId || 'unknown'
-      };
+      try {
+        await this.submitAnnotation('batch', { items: paths });
+      } catch (error) {
+        this.$message.error(`批量标注失败: ${error.message}`);
+      }
     },
     updateIndexes(){
       getDataSetFileIndexes({datasetId:this.dataset.id}).then(response=>{
@@ -173,7 +105,7 @@ export default {
         for(let i=0;i<this.datasetIndexes.fileTree.length;i++){
           for(let j=0;j<this.dataset.taskConfig.classes.length;j++){
             if(BigInt(this.dataset.taskConfig.classes[j].id).toString(16).toUpperCase()===this.datasetIndexes.fileTree[i].name){
-              this.datasetIndexes.fileTree[i].name = this.dataset.taskConfig.classes[j].name
+              this.datasetIndexes.fileTree[i].displayName = this.dataset.taskConfig.classes[j].name
             }
           }
         }
@@ -188,7 +120,7 @@ export default {
     filterNode(value, data) {
       console.log(value)
       if (!value) return true;
-      return data.name.indexOf(value) !== -1;
+      return (data.displayName || data.name).indexOf(value) !== -1;
     },
     updateCharts(){
       let chartDom = document.getElementById('fileTree');
@@ -199,7 +131,7 @@ export default {
             type: 'treemap',
             id: 'echarts-package-size',
             animationDurationUpdate: 1000,
-            data: this.datasetIndexes.fileTree,
+            data: this.datasetIndexes.fileTree.map(node => ({ ...node, name: node.displayName || node.name })),
             universalTransition: true,
             label: {
               show: true
@@ -237,7 +169,7 @@ export default {
             id: 'echarts-package-size',
             radius: ['20%', '90%'],
             animationDurationUpdate: 1000,
-            data: this.datasetIndexes.fileTree,
+            data: this.datasetIndexes.fileTree.map(node => ({ ...node, name: node.displayName || node.name })),
             universalTransition: true,
             itemStyle: {
               borderWidth: 1,
@@ -450,303 +382,16 @@ export default {
              window.location.href.includes('localhost:80')
     },
 
-    // 在3D Slicer中打开图像进行标注
-    async openAnnotationInSlicer(node, data) {
-      console.log('🎯 [DEBUG] 开始标注流程');
-      console.log('🎯 [DEBUG] 节点信息:', node);
-      console.log('🎯 [DEBUG] 数据信息:', data);
-      console.log('🎯 [DEBUG] 数据集信息:', this.dataset);
-
+    // 用索引中的存储名称构建相对路径，显示名称不参与文件定位。
+    async openAnnotationInSlicer(node) {
+      const parts = [];
+      for (let current = node; current && current.level > 0; current = current.parent) {
+        parts.unshift(current.data.name);
+      }
       try {
-        // 构建图像文件的完整路径
-        console.log('📁 [DEBUG] 开始构建图像路径...');
-        const imageInfo = this.getFullImagePath(node, data);
-        console.log('📁 [DEBUG] 图像信息构建完成:', imageInfo);
-
-        // 验证必要信息
-        if (!imageInfo.serverPath) {
-          throw new Error('图像服务器路径为空');
-        }
-        if (!imageInfo.caseId) {
-          throw new Error('案例ID为空');
-        }
-
-        // 首先尝试向Slicer发送智能界面切换请求
-        console.log('🔄 向Slicer发送智能界面切换请求...');
-        try {
-          const switchResponse = await fetch(`${SLICER_BRIDGE_URL}/api/annotation/start`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-              dataset_id: this.dataset.id,
-              case_id: imageInfo.caseId,
-              image_path: imageInfo.serverPath,
-              action: 'start_annotation',
-              timestamp: Date.now()
-            })
-          });
-
-          if (switchResponse.ok) {
-            const switchResult = await switchResponse.json();
-            console.log('✅ 智能界面切换请求成功:', switchResult);
-            this.$message.success('已切换到Slicer标注界面，图像正在加载...');
-
-            // 添加延迟确认界面切换完成
-            setTimeout(() => {
-              console.log('🔍 检查界面切换状态...');
-              // 可以添加额外的状态检查逻辑
-            }, 1000);
-
-            return; // 如果智能切换成功，直接返回
-          } else {
-            console.warn('⚠️ 智能界面切换请求失败，回退到原有方案');
-          }
-        } catch (switchError) {
-          console.warn('⚠️ 智能界面切换失败，回退到原有方案:', switchError);
-        }
-
-        // 如果智能切换失败，继续使用原有的标注逻辑
-        console.log('🔍 检查Slicer连接状态...');
-        const envInfo = this.$getSlicerEnvironmentInfo();
-        console.log('🔍 Slicer环境信息:', envInfo);
-
-        const annotationStatus = await this.$getAnnotationStatus();
-        console.log('📊 标注状态:', annotationStatus);
-
-        // 如果未连接，尝试直接调用我们的简单HTTP服务器
-        if (!this.$slicer.isConnected()) {
-          console.log('⚠️ Slicer集成未连接，使用简单HTTP服务器...');
-          this.$message.info('正在加载图像到Slicer...');
-
-          try {
-            console.log('📁 使用文件通信系统与Slicer通信...');
-            console.log('📦 请求数据:', {
-              image_path: imageInfo.serverPath,
-              dataset_id: this.dataset.id,
-              case_id: imageInfo.caseId
-            });
-
-            // 使用文件系统通信
-            const requestData = {
-              action: 'load_image_and_annotate',  // 添加动作类型
-              image_path: imageInfo.serverPath,
-              dataset_id: this.dataset.id,
-              case_id: imageInfo.caseId,
-              switch_to_annotation_mode: true,  // 明确指示需要切换界面
-              timestamp: Date.now()
-            };
-
-            // 创建请求文件
-            const response = await fetch('/api/file-comm/send-request', {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-              },
-              body: JSON.stringify(requestData)
-            });
-
-            if (response.ok) {
-              console.log('✅ 文件通信请求已发送');
-              this.$message.success('图像加载请求已发送到Slicer');
-            } else {
-              throw new Error('文件通信请求失败');
-            }
-
-            return;
-          } catch (directError) {
-            console.error('❌ 文件通信失败，尝试备用方案:', directError);
-
-            // 备用方案：尝试通过Flask后端代理请求
-            try {
-              console.log('🔄 尝试通过Flask后端代理...');
-              const proxyResponse = await fetch(`${PYTHON_API_URL}/api/slicer/load-image`, {
-                method: 'POST',
-                headers: {
-                  'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({
-                  action: 'load_image_and_annotate',  // 添加动作类型
-                  image_path: imageInfo.serverPath,
-                  dataset_id: this.dataset.id,
-                  case_id: imageInfo.caseId,
-                  switch_to_annotation_mode: true  // 添加界面切换标识
-                })
-
-              });
-
-              if (proxyResponse.ok) {
-                const result = await proxyResponse.json();
-                if (result.success) {
-                  this.$message.success('图像已通过代理加载到Slicer');
-                } else {
-                  this.$message.error('代理加载失败: ' + result.message);
-                }
-              } else {
-                throw new Error('Flask代理请求失败');
-              }
-              return;
-
-            } catch (proxyError) {
-              console.error('❌ Flask代理也失败了:', proxyError);
-              this.$message.error('无法连接Slicer，请检查Slicer是否运行');
-              return;
-            }
-          }
-        }
-
-        // 使用已有的Slicer集成系统启动超声标注
-        const result = await this.$startUltrasoundAnnotation(
-          this.dataset.id,
-          imageInfo.caseId,
-          imageInfo.serverPath
-        );
-
-        if (result.success) {
-          this.$message.success(result.message || '已在3D Slicer中启动图像标注');
-          console.log('✅ 标注启动成功:', result);
-        } else {
-          this.$message.warning(result.message || '标注启动失败');
-          console.warn('⚠️ 标注启动失败:', result);
-        }
-
+        await this.submitAnnotation('start', { relative_path: parts.join('/') });
       } catch (error) {
-        console.error('❌ 启动标注时出错:', error);
-        this.$message.error('启动标注失败: ' + error.message);
-
-        // 显示详细的环境信息用于调试
-        const envInfo = this.$getSlicerEnvironmentInfo();
-        console.log('🔍 详细环境信息:', envInfo);
-
-        // 显示WebChannel和HTTP API的详细状态
-        console.log('🔍 Window对象中的Qt相关属性:', Object.keys(window).filter(key => key.toLowerCase().includes('qt')));
-        console.log('🔍 是否有QWebChannel:', typeof QWebChannel !== 'undefined');
-        console.log('🔍 是否有qt对象:', typeof qt !== 'undefined');
-        console.log('🔍 UserAgent:', navigator.userAgent);
-      }
-    },
-
-    // 构建图像文件的完整路径信息
-    getFullImagePath(node, data) {
-      // 递归向上获取完整路径
-      const pathParts = [];
-      let currentNode = node;
-      let caseId = null;
-      let classId = null;
-      let modeId = null;
-
-      while (currentNode && currentNode.data && currentNode.data.name) {
-        pathParts.unshift(currentNode.data.name);
-
-        // 记录各层级ID
-        if (currentNode.data.type === 'case') {
-          caseId = currentNode.data.name;
-        } else if (currentNode.data.type === 'class') {
-          classId = currentNode.data.name;
-        } else if (currentNode.data.type === 'mode') {
-          modeId = currentNode.data.name;
-        }
-
-        currentNode = currentNode.parent;
-      }
-
-      // 去掉数据集根节点（如果存在）
-      if (pathParts.length > 0 && pathParts[0] === this.dataset.name) {
-        pathParts.shift();
-      }
-
-      // 构建服务器文件路径
-      const datasetHexId = BigInt(this.dataset.id).toString(16).toUpperCase();
-      const relativePath = pathParts.join('/');
-
-      const serverPath = `${DATASET_IMAGE_ROOT}/${datasetHexId}/${relativePath}`;
-
-      return {
-        relativePath: relativePath,
-        serverPath: serverPath,
-        fileName: data.name,
-        caseId: caseId || 'unknown',
-        classId: classId || 'unknown',
-        modeId: modeId || 'unknown',
-        datasetId: this.dataset.id,
-        datasetName: this.dataset.name,
-        datasetHexId: datasetHexId,
-        fullServerPath: serverPath  // 修复：使用正确的变量名
-      };
-    },
-
-    // 新增：直接文件通信方法
-    async sendDirectFileComm(imageInfo) {
-      try {
-        console.log('📁 尝试直接文件通信...');
-
-        // 构建请求数据
-        const requestData = {
-          action: 'load_image_and_annotate',
-          image_path: imageInfo.serverPath,
-          dataset_id: this.dataset.id,
-          case_id: imageInfo.caseId,
-          timestamp: Date.now()
-        };
-
-        // 使用fetch直接访问文件系统（如果支持）
-        // 这里尝试直接操作文件系统
-        const response = await fetch('/api/file-comm/send-request', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify(requestData)
-        });
-
-        if (response.ok) {
-          const result = await response.json();
-          return { success: true, message: '直接文件通信成功', data: result };
-        } else {
-          throw new Error(`HTTP ${response.status}`);
-        }
-
-      } catch (error) {
-        console.log('📁 直接文件通信失败:', error);
-        return { success: false, message: error.message };
-      }
-    },
-
-    // 新增：通过Flask代理的文件通信
-    async sendFileCommViaFlask(imageInfo) {
-      try {
-        console.log('🔄 尝试通过Flask代理文件通信...');
-
-        // 使用你现有的Flask接口
-        const response = await fetch(`${PYTHON_API_URL}/api/slicer/load-image`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            action: 'load_image_and_annotate',  // 移到前面
-            image_path: imageInfo.serverPath,
-            dataset_id: this.dataset.id,
-            case_id: imageInfo.caseId,
-            switch_to_annotation_mode: true  // 添加界面切换标识
-          })
-        });
-
-        if (response.ok) {
-          const result = await response.json();
-          if (result.success) {
-            return { success: true, message: 'Flask代理通信成功', data: result.data };
-          } else {
-            throw new Error(result.message || '未知错误');
-          }
-        } else {
-          throw new Error(`HTTP ${response.status}`);
-        }
-
-      } catch (error) {
-        console.log('🔄 Flask代理文件通信失败:', error);
-        return { success: false, message: error.message };
+        this.$message.error(`启动标注失败: ${error.message}`);
       }
     }
   }
@@ -761,6 +406,10 @@ export default {
           {{dataset.name}}<el-tag style="margin-left: 10px">{{dataset.taskConfig.type}}</el-tag></div>
       </template>
     </el-page-header>
+    <div style="margin-top: 12px">
+      <el-button size="small" @click="showWorkflow = !showWorkflow">{{ showWorkflow ? '收起数据工作流' : '打开数据工作流' }}</el-button>
+    </div>
+    <workflow-panel v-if="showWorkflow" :key="String(dataset.id)" :dataset="dataset" />
     <el-card title="数据总览" v-loading="loading"
       style="margin-top: 10px;overflow-y: auto;display: flex; flex-direction: column; justify-content: space-between"
       hadow="never">
@@ -845,7 +494,7 @@ export default {
             <i v-if="data.type==='image'" class="iconfont icon-tupian"></i>
             <i v-if="data.type==='mask'" class="iconfont icon-mask"></i>
             <i v-if="data.type==='folder'" class="iconfont icon-wenjianjia"></i>
-            <span style="margin-left: 8px; word-break: break-all;">{{ data.name }}</span>
+            <span style="margin-left: 8px; word-break: break-all;">{{ data.displayName || data.name }}</span>
           </div>
 
           <!-- 标注按钮：只为image类型的文件显示 - 强制显示 -->
@@ -854,7 +503,7 @@ export default {
               type="primary"
               size="mini"
               icon="el-icon-edit"
-              @click.stop="openAnnotationInSlicer(node, data)"
+              @click.stop="openAnnotationInSlicer(node)"
               style="background-color: #409EFF !important; color: white !important; border: 1px solid #409EFF !important; z-index: 1000; position: relative;"
             >
               标注

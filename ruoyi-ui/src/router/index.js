@@ -84,17 +84,19 @@ export const constantRoutes = [
       },
       {
         path: '/data/import',
-        component: () => import('@/views/Data/DataImport.vue'),
+        component: () => import('@/components/Workflow/WorkflowWorkspace.vue'),
+        props: { initialTab: 'import' },
         name: 'DataImport',
       },
       {
         path: '/data/export',
-        component: () => import('@/views/Data/DataExportTask.vue'),
+        component: () => import('@/components/Workflow/WorkflowWorkspace.vue'),
+        props: { initialTab: 'extraction' },
         name: 'DataExport',
       },
       {
         path: '/data/label',
-        component: () => import('@/views/Data/DataAnnotation.vue'),
+        redirect: '/data/view',
         name: 'DataLabel',
       },
       {
@@ -136,11 +138,21 @@ export const constantRoutes = [
           },
           {
             path: 'extraction',
-            component: () => import('@/views/feature/TaskManager'),
+            component: () => import('@/components/Workflow/WorkflowWorkspace.vue'),
+            props: { initialTab: 'extraction' },
 
           },
           {
             path: 'view',
+            component: () => import('@/components/Workflow/WorkflowWorkspace.vue'),
+            props: { initialTab: 'analysis' },
+          },
+          {
+            path: 'history',
+            component: () => import('@/views/feature/TaskManager'),
+          },
+          {
+            path: 'history-analysis',
             component: () => import('@/views/feature/FeatureView'),
 
           }
@@ -161,7 +173,8 @@ export const constantRoutes = [
           },
           {
             path: 'port',
-            component: () => import('@/views/diagnosticPort'),
+            component: () => import('@/components/Workflow/WorkflowWorkspace.vue'),
+            props: { initialTab: 'report' },
             name: 'DiagnosticPort',
             meta: {affix: false}
           }

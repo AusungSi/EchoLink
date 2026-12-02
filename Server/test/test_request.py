@@ -1,4 +1,4 @@
-import csv
+from pathlib import Path`nimport csv
 import json
 
 # 提供的JSON数据
@@ -40,7 +40,7 @@ fields = list(data_dict['formData'].keys())
 csv_file_path = 'D:\export\output.csv'
 
 # 将数据写入CSV文件
-with open(csv_file_path, 'w', newline='', encoding='utf-8') as csvfile:
+Path(csv_file_path).parent.mkdir(parents=True, exist_ok=True)\nwith open(csv_file_path, 'w', newline='', encoding='utf-8') as csvfile:
     writer = csv.DictWriter(csvfile, fieldnames=fields)
 
     # 写入字段名
@@ -50,6 +50,4 @@ with open(csv_file_path, 'w', newline='', encoding='utf-8') as csvfile:
     writer.writerow(data_dict['formData'])
 
 print("CSV文件导出成功！")
-
-
 

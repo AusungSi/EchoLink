@@ -5,7 +5,10 @@ import javax.annotation.Resource;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.ruoyi.common.annotation.Anonymous;
+import com.ruoyi.system.service.AnaDataSetService;
 import com.ruoyi.common.core.domain.model.LoginUser;
 import com.ruoyi.framework.web.service.TokenService;
 import com.ruoyi.system.domain.*;
@@ -56,6 +59,54 @@ public class AnaPatientController extends BaseController {
 
     @Autowired
     private TokenService tokenService;
+
+    @Autowired
+    private AnaDataSetService workflowDataSets;
+
+    private List<AnaPatient> findWorkflowCases(AnaPatient input) {
+        return anaPatientService.list(new QueryWrapper<AnaPatient>()
+                .eq("data_set", input.getDataSet()).eq("case_index", input.getCaseIndex())
+                .eq("del_flag", "0").last("LIMIT 2"));
+    }
+
+    @PreAuthorize("@ss.hasPermi('patient:patient:add') and @ss.hasPermi('anaDataSet')")
+    @PostMapping("/workflowCase")
+    public AjaxResult ensureWorkflowCase(@RequestBody AnaPatient input, HttpServletRequest request) {
+        if (input.getDataSet() == null || input.getCaseIndex() == null ||
+                !input.getCaseIndex().matches("[A-Za-z0-9_-]{1,64}")) {
+            return error("无效的案例编号");
+        }
+        LoginUser user = tokenService.getLoginUser(request);
+        AnaDataSet dataset = workflowDataSets.getById(input.getDataSet());
+        if (dataset == null || !Objects.equals(dataset.getUserId(), user.getUserId())) {
+            return new AjaxResult(403, "无权向该数据集导入");
+        }
+        List<AnaPatient> matches = findWorkflowCases(input);
+        if (matches.size() > 1) return error("案例编号在当前数据集中不唯一");
+        if (matches.size() == 1) return success((Object) String.valueOf(matches.get(0).getId()));
+        AnaPatient row = new AnaPatient();
+        row.setDataSet(input.getDataSet());
+        row.setCaseIndex(input.getCaseIndex());
+        row.setPatientName(input.getCaseIndex());
+        row.setPathologyNumber(input.getCaseIndex());
+        row.setUserId(user.getUserId());
+        return anaPatientService.save(row) ? success((Object) String.valueOf(row.getId())) : error("无法登记案例");
+    }
+
+    @PermissionCheck
+    @PutMapping("/api/workflowAnnotationState")
+    public AjaxResult updateWorkflowAnnotationState(@RequestBody AnaPatient input) {
+        if (input.getDataSet() == null || input.getCaseIndex() == null || input.getCaseIndex().isEmpty()) {
+            return error("缺少数据集或案例编号");
+        }
+        List<AnaPatient> matches = findWorkflowCases(input);
+        if (matches.isEmpty()) return new AjaxResult(404, "案例不存在");
+        if (matches.size() > 1) return new AjaxResult(409, "案例编号在当前数据集中不唯一");
+        AnaPatient row = matches.get(0);
+        boolean ok = "1".equals(row.getAnnotationState()) || anaPatientService.update(new UpdateWrapper<AnaPatient>()
+                .eq("id", row.getId()).set("annotation_state", "1"));
+        return ok ? success((Object) String.valueOf(row.getId())) : error("无法写入标注状态");
+    }
 
     /**
      * 查询患者信息列表
@@ -257,7 +308,19 @@ public class AnaPatientController extends BaseController {
     @PostMapping("reIndexAddBatch")
     public AjaxResult reindexAddBatch(@RequestBody List<AnaPatient> anaPatientList, HttpServletRequest request) {
         try {
-            anaPatientService.saveOrUpdateBatch(anaPatientList);
+            for (AnaPatient row : anaPatientList) {
+                if (row.getDataSet() == null || row.getCaseIndex() == null || row.getCaseIndex().isEmpty()) continue;
+                if (!findWorkflowCases(row).isEmpty()) continue;
+                AnaDataSet dataset = workflowDataSets.getById(row.getDataSet());
+                if (dataset == null) return error("数据集不存在");
+                AnaPatient record = new AnaPatient();
+                record.setDataSet(row.getDataSet());
+                record.setCaseIndex(row.getCaseIndex());
+                record.setPatientName(row.getCaseIndex());
+                record.setPathologyNumber(row.getCaseIndex());
+                record.setUserId(dataset.getUserId());
+                if (!anaPatientService.save(record)) return error("无法登记索引案例");
+            }
             return success();
         }
         catch (Exception e) {

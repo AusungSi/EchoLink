@@ -57,6 +57,7 @@ def update_thread():
                             'type': 'error'
                         }
                         task_data['info']['logs']['data'].append(new_log)
+                        task_data['info']['state'] = -1
                     print(task_id + "完成")
                     done_list.append(task_id)
                 if str(task_data['type']).endswith('Task'):

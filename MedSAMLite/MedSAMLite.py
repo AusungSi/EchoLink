@@ -1,5 +1,5 @@
 import sys, os
-server_dir = r"E:/medical-platform/MedSAMSlicer/MedSAMSlicer/MedSAMLite/Resources/server_essentials"
+server_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Resources", "server_essentials")
 if server_dir not in sys.path:
     sys.path.insert(0, server_dir)
 
@@ -3696,10 +3696,8 @@ class MedSAMLiteWidget(ScriptedLoadableModuleWidget, VTKObservationMixin):
 
     def saveAnnotationAsPNG(self, volume_node, require_platform_sync=False):
         """保存单个标注为PNG格式并上传到服务器。require_platform_sync=True 时上传失败则返回 False。"""
+        labelmapVolumeNode = None
         try:
-            import os
-            import numpy as np
-
             # 1. 查找对应的segmentation节点
             seg_node = self.findSegmentationForVolume(volume_node)
             if not seg_node:
@@ -3736,36 +3734,18 @@ class MedSAMLiteWidget(ScriptedLoadableModuleWidget, VTKObservationMixin):
                 image_dir = os.path.dirname(image_path)
                 print(f"[批量保存] 使用存储节点路径: {image_path}")
 
-            # 检查目录中是否已有mask.png文件
-            original_mask_path = os.path.join(image_dir, "mask.png")
-            has_original_mask = os.path.exists(original_mask_path)
-
-            # 保存为mask.png（覆盖原有或创建新的）
-            mask_filename = "mask.png"
-            mask_path = os.path.join(image_dir, mask_filename)
-
-            if has_original_mask:
-                print(f"[批量保存] 将覆盖原有mask.png文件")
-            else:
-                print(f"[批量保存] 将创建新的mask.png文件")
-
-            # 5. 保存为PNG
-            self.saveLabelMapAsPNG(labelmap_array, mask_path)
-
-            print(f"[批量保存] 已保存: {mask_path}")
-
-            # 6. 上传到服务器
-            # 使用原始图像的base_name作为标识
             base_name = os.path.splitext(os.path.basename(image_path))[0]
+            suffix = base_name[len("image_"):] if base_name.startswith("image_") else base_name
+            mask_dir = os.path.join(image_dir, "mask")
+            os.makedirs(mask_dir, exist_ok=True)
+            mask_path = os.path.join(mask_dir, f"mask_{suffix}.png")
+            if not self.saveLabelMapAsPNG(labelmap_array, mask_path):
+                return False
+
             up_ok = self.uploadMaskToServer(mask_path, base_name)
             if require_platform_sync and not up_ok:
                 print("[批量保存] 平台同步失败（智能队列要求同步成功）")
-                slicer.mrmlScene.RemoveNode(labelmapVolumeNode)
                 return False
-
-            # 7. 清理临时节点
-            slicer.mrmlScene.RemoveNode(labelmapVolumeNode)
-
             return True
 
         except Exception as e:
@@ -3773,6 +3753,9 @@ class MedSAMLiteWidget(ScriptedLoadableModuleWidget, VTKObservationMixin):
             import traceback
             traceback.print_exc()
             return False
+        finally:
+            if labelmapVolumeNode is not None:
+                slicer.mrmlScene.RemoveNode(labelmapVolumeNode)
 
     def findSegmentationForVolume(self, volume_node):
         """查找volume对应的segmentation节点"""
@@ -3805,26 +3788,12 @@ class MedSAMLiteWidget(ScriptedLoadableModuleWidget, VTKObservationMixin):
 
     def saveLabelMapAsPNG(self, labelmap_array, output_path):
         """将labelmap数组保存为PNG"""
-        try:
-            import cv2
-        except ImportError:
-            print("[批量保存] 错误: 需要安装opencv-python")
-            print("[批量保存] 请运行: pip install opencv-python")
-            return False
+        from PIL import Image
 
-        # 如果是3D数据,取中间切片
-        if len(labelmap_array.shape) == 3:
-            middle_slice = labelmap_array.shape[0] // 2
-            slice_2d = labelmap_array[middle_slice, :, :]
-        else:
-            slice_2d = labelmap_array
-
-        # 转换为uint8
-        mask_uint8 = (slice_2d > 0).astype(np.uint8) * 255
-
-        # 保存为PNG
-        cv2.imwrite(output_path, mask_uint8)
-
+        if labelmap_array.ndim == 3:
+            labelmap_array = labelmap_array[labelmap_array.shape[0] // 2]
+        mask_uint8 = (labelmap_array > 0).astype(np.uint8) * 255
+        Image.fromarray(mask_uint8).save(output_path)
         return True
 
     def uploadMaskToServer(self, mask_path, image_base_name):
@@ -3846,7 +3815,10 @@ class MedSAMLiteWidget(ScriptedLoadableModuleWidget, VTKObservationMixin):
                     'mask_absolute_path': os.path.abspath(os.path.normpath(mask_path)),
                 }
 
-                response = requests.post(upload_url, files=files, data=data, timeout=30)
+                headers = {}
+                if os.environ.get('DESKTOP_UPLOAD_TOKEN'):
+                    headers['X-EchoLink-Desktop-Key'] = os.environ['DESKTOP_UPLOAD_TOKEN']
+                response = requests.post(upload_url, files=files, data=data, headers=headers, timeout=30)
 
                 if response.status_code == 200:
                     try:
@@ -3857,8 +3829,8 @@ class MedSAMLiteWidget(ScriptedLoadableModuleWidget, VTKObservationMixin):
                         print(f"[批量保存] 平台返回未同步标注状态: {body.get('msg', body)}")
                         return False
                     except Exception:
-                        print(f"[批量保存] 已请求平台接口（响应非 JSON）: {image_base_name}")
-                        return True
+                        print(f"[批量保存] 平台响应不是 JSON: {image_base_name}")
+                        return False
                 else:
                     print(f"[批量保存] 上传失败 (HTTP {response.status_code}): {image_base_name}")
                     return False
@@ -4862,9 +4834,18 @@ class MedSAMLiteLogic(ScriptedLoadableModuleLogic):
             # 如果捕获失败，返回默认值
             return 0, [0, 0, 100, 100], [0, 1]
             
-        roiNode = slicer.util.getNode("R") # multiple bounding box?
-        
-        # 如果没有ROI节点，显示错误信息
+        try:
+            roiNode = slicer.util.getNode("R") # multiple bounding box?
+        except Exception:
+            roiNode = None
+        # The smart queue can race with the preprocessing timer. Recreate the ROI once
+        # rather than letting an asynchronous callback abort the whole batch.
+        if roiNode is None and hasattr(self.widget, '_createAndAttachROI'):
+            try:
+                self.widget._createAndAttachROI()
+                roiNode = slicer.util.getNode("R")
+            except Exception:
+                roiNode = None
         if roiNode is None:
             _medlite_user_alert(True, "请先创建ROI区域")
             return 0, [0, 0, 100, 100], [0, 1]
