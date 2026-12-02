@@ -3740,14 +3740,14 @@ class MedSAMLiteWidget(ScriptedLoadableModuleWidget, VTKObservationMixin):
         return None
 
     def saveLabelMapAsPNG(self, labelmap_array, output_path):
-        """将labelmap数组保存为PNG"""
-        from PIL import Image
-
-        if labelmap_array.ndim == 3:
-            labelmap_array = labelmap_array[labelmap_array.shape[0] // 2]
-        mask_uint8 = (labelmap_array > 0).astype(np.uint8) * 255
-        Image.fromarray(mask_uint8).save(output_path)
-        return True
+        """将 labelmap 导出为单通道 PNG；转换逻辑位于纯 Python helper。"""
+        try:
+            from segmentation_io import save_labelmap_png
+            save_labelmap_png(labelmap_array, output_path)
+            return True
+        except Exception as exc:
+            print(f"[批量保存] mask 导出失败: {exc}")
+            return False
 
     def uploadMaskToServer(self, mask_path, image_base_name):
         """上传mask到服务器"""

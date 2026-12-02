@@ -4484,22 +4484,8 @@ if __name__ == "__main__":
                                 return
                             post_data = self.rfile.read(content_length)
                             request_data = json.loads(post_data.decode('utf-8'))
-
-                            items = request_data.get('items') or []
-                            dataset_id = request_data.get('dataset_id')
-
-                            if not isinstance(items, list) or len(items) == 0:
-                                raise ValueError("items为空或不是数组")
-
-                            image_paths = []
-                            for item in items:
-                                image_path = item.get('image_path')
-                                if image_path:
-                                    image_paths.append({
-                                        'path': image_path,
-                                        'case_id': item.get('case_id'),
-                                        'dataset_id': dataset_id or item.get('dataset_id')
-                                    })
+                            from annotation_protocol import parse_batch_payload, success_payload
+                            dataset_id, image_paths = parse_batch_payload(request_data)
 
                             print(f"[Echolink] 批量标注: {len(image_paths)} 张图像")
 
@@ -4515,7 +4501,7 @@ if __name__ == "__main__":
                             self.send_header('Access-Control-Allow-Methods', 'POST, OPTIONS')
                             self.end_headers()
 
-                            response = {"success": True, "message": f"收到 {len(image_paths)} 张图像的批量标注请求"}
+                            response = success_payload(len(image_paths))
                             self.wfile.write(json.dumps(response).encode('utf-8'))
 
                         except Exception as e:
