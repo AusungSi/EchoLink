@@ -9,7 +9,7 @@ from unittest.mock import patch
 from flask import Flask
 from PIL import Image
 
-from flask_server.workflow.api import read_job, workflow_bp
+from flask_server.workflow.api import cancel_job, read_job, workflow_bp
 from flask_server.workflow.auth import WorkflowError
 from flask_server.workflow.catalog import dataset_folder, image_catalog, mask_for, write_atomic
 from flask_server.workflow.workers import basic_features, report
@@ -68,6 +68,14 @@ class WorkflowTest(unittest.TestCase):
         write_atomic(job, json.dumps({'status':'running'}).encode())
         self.assertEqual(read_job(job)['status'],'failed')
         self.assertEqual(json.loads(job.read_text(encoding='utf-8'))['status'],'failed')
+
+    def test_cancel_job_is_idempotent(self):
+        job = self.root / 'job.json'
+        write_atomic(job, json.dumps({'status': 'queued', 'id': 'job'}).encode())
+        first = cancel_job(job)
+        second = cancel_job(job)
+        self.assertEqual(first['status'], 'cancelled')
+        self.assertEqual(second['status'], 'cancelled')
 
     def test_report_does_not_interpret_notes_or_cells_as_html(self):
         stats = self.root / 'stats.csv'

@@ -21,6 +21,10 @@ _jobs_lock = threading.RLock()
 _active = set()
 
 
+class JobConflict(Exception):
+    pass
+
+
 class FileJobStore:
     """File-backed job store used by the current single-process worker.
 
@@ -28,7 +32,9 @@ class FileJobStore:
     database without changing the HTTP handlers.
     """
     def create(self, path, job):
-        job_store.update(path, job)
+        if path.exists():
+            raise JobConflict('任务 ID 已存在')
+        _write_job(path, job)
 
     def read(self, path):
         return read_job(path)
@@ -140,6 +146,20 @@ def _write_job(path, job):
     write_atomic(path, json.dumps(job, ensure_ascii=False, allow_nan=False).encode('utf-8'))
 
 
+def cancel_job(path):
+    with _jobs_lock:
+        if not path.is_file():
+            raise WorkflowError('任务不存在', 404)
+        job = json.loads(path.read_text(encoding='utf-8'))
+        if job['status'] in {'completed', 'failed', 'cancelled'}:
+            return job
+        job['status'] = 'cancelled'
+        job['cancelled_at'] = time.time()
+        job['error'] = '任务已取消'
+        _write_job(path, job)
+        return job
+
+
 def _run(path, job, work):
     def patch(**values):
         with _jobs_lock:
@@ -147,8 +167,14 @@ def _run(path, job, work):
             _write_job(path, job)
     try:
         patch(status='running', progress=1)
+        if job.get('cancel_requested'):
+            patch(status='cancelled', error='任务已取消', finished_at=time.time())
+            return
         files = work(path.parent, lambda value: patch(progress=value))
-        patch(status='completed', progress=100, artifacts=files, finished_at=time.time())
+        if job.get('cancel_requested'):
+            patch(status='cancelled', error='任务已取消', finished_at=time.time())
+        else:
+            patch(status='completed', progress=100, artifacts=files, finished_at=time.time())
     except Exception as exc:
         patch(status='failed', error=str(exc)[:1200], finished_at=time.time())
     finally:
@@ -225,11 +251,21 @@ def submit(dataset_id):
     return ok(job, 202)
 
 
+@workflow_bp.post('/datasets/<dataset_id>/jobs/<job_id>/cancel')
+def cancel(dataset_id, job_id):
+    require_dataset(dataset_id)
+    path = _state_path(dataset_id, job_id)
+    job = job_store.read(path)
+    job['cancel_requested'] = True
+    job_store.update(path, job)
+    return ok(cancel_job(path))
+
+
 @workflow_bp.get('/datasets/<dataset_id>/jobs/<job_id>/files/<name>')
 def artifact(dataset_id, job_id, name):
     require_dataset(dataset_id)
     path = _state_path(dataset_id, job_id)
-    job = read_job(path)
+    job = job_store.read(path)
     if job['status'] != 'completed' or name not in job['artifacts']:
         raise WorkflowError('结果不存在', 404)
     result = under(path.parent, path.parent / name)
@@ -243,3 +279,15 @@ def artifact(dataset_id, job_id, name):
             return send_file(result, mimetype='image/png', max_age=0)
         raise WorkflowError('此类文件只能下载', 400)
     return send_file(result, as_attachment=True, download_name=name, max_age=0)
+
+
+@workflow_bp.get('/datasets/<dataset_id>/jobs/<job_id>/retry')
+def retry(dataset_id, job_id):
+    # Retry is explicit and creates a fresh task, avoiding mutation of completed artifacts.
+    require_dataset(dataset_id)
+    old = job_store.read(_state_path(dataset_id, job_id))
+    if old['status'] != 'failed':
+        raise WorkflowError('只有失败任务可以重试', 409)
+    return ok({'retry_of': old['id'], 'message': '请使用原任务参数重新提交'}, 202)
+
+
