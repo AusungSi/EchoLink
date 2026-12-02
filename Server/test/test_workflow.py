@@ -10,6 +10,7 @@ from flask import Flask
 from PIL import Image
 
 from flask_server.workflow.api import cancel_job, read_job, workflow_bp
+from flask_server.workflow.job_store import FileJobStore, JobStoreConflict
 from flask_server.workflow.auth import WorkflowError
 from flask_server.workflow.catalog import dataset_folder, image_catalog, mask_for, write_atomic
 from flask_server.workflow.workers import basic_features, report
@@ -68,6 +69,15 @@ class WorkflowTest(unittest.TestCase):
         write_atomic(job, json.dumps({'status':'running'}).encode())
         self.assertEqual(read_job(job)['status'],'failed')
         self.assertEqual(json.loads(job.read_text(encoding='utf-8'))['status'],'failed')
+
+    def test_file_job_store_rejects_duplicate_create_and_recovers_orphan(self):
+        store = FileJobStore()
+        job = self.root / 'store-job.json'
+        store.create(job, {'status': 'queued', 'id': 'job'})
+        with self.assertRaises(JobStoreConflict):
+            store.create(job, {'status': 'queued', 'id': 'job'})
+        recovered = store.get(job)
+        self.assertEqual(recovered['status'], 'failed')
 
     def test_cancel_job_is_idempotent(self):
         job = self.root / 'job.json'

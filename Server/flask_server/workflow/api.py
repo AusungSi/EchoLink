@@ -14,6 +14,7 @@ from .auth import WorkflowError, java_call, require_dataset
 from .catalog import CASE_KEY, dataset_folder, decimal_id, image_catalog, public_row, under, validate_image, write_atomic
 from .workers import analysis, export_dataset, extraction, report
 from .contracts import JOB_KINDS, JOB_STATES
+from .job_store import FileJobStore, JobStoreConflict
 
 workflow_bp = Blueprint('workflow', __name__, url_prefix='/workflow')
 _import_lock = threading.Lock()
@@ -21,29 +22,18 @@ _jobs_lock = threading.RLock()
 _active = set()
 
 
-class JobConflict(Exception):
-    pass
+job_store = FileJobStore(lock=_jobs_lock, active=_active)
 
 
-class FileJobStore:
-    """File-backed job store used by the current single-process worker.
-
-    Keeping this seam explicit lets the next phase replace it with Redis or a
-    database without changing the HTTP handlers.
-    """
-    def create(self, path, job):
-        if path.exists():
-            raise JobConflict('任务 ID 已存在')
-        _write_job(path, job)
-
-    def read(self, path):
-        return read_job(path)
-
-    def update(self, path, job):
-        _write_job(path, job)
+def read_job(path):
+    try:
+        return job_store.get(path)
+    except FileNotFoundError as exc:
+        raise WorkflowError('任务不存在', 404) from exc
 
 
-job_store = FileJobStore()
+def _write_job(path, job):
+    job_store.update(path, job)
 
 
 @workflow_bp.errorhandler(WorkflowError)
@@ -130,34 +120,12 @@ def _state_path(dataset_id, job_id):
     return under(root, root / _check_job_id(job_id) / 'job.json')
 
 
-def read_job(path):
-    with _jobs_lock:
-        if not path.is_file():
-            raise WorkflowError('任务不存在', 404)
-        job = json.loads(path.read_text(encoding='utf-8'))
-        if job['status'] in {'queued', 'running'} and path not in _active:
-            job['status'] = 'failed'
-            job['error'] = '上次服务中断；请重新提交任务'
-            _write_job(path, job)
-        return job
-
-
-def _write_job(path, job):
-    write_atomic(path, json.dumps(job, ensure_ascii=False, allow_nan=False).encode('utf-8'))
-
-
 def cancel_job(path):
-    with _jobs_lock:
-        if not path.is_file():
-            raise WorkflowError('任务不存在', 404)
-        job = json.loads(path.read_text(encoding='utf-8'))
-        if job['status'] in {'completed', 'failed', 'cancelled'}:
-            return job
-        job['status'] = 'cancelled'
-        job['cancelled_at'] = time.time()
-        job['error'] = '任务已取消'
-        _write_job(path, job)
-        return job
+    try:
+        return job_store.request_cancel(path)
+    except FileNotFoundError as exc:
+        raise WorkflowError('任务不存在', 404) from exc
+
 
 
 def _run(path, job, work):
@@ -241,7 +209,10 @@ def submit(dataset_id):
            'source_job': body.get('source_job'), 'progress': 0, 'status': 'queued', 'artifacts': [],
            'error': '', 'created_at': time.time()}
     with _jobs_lock:
-        job_store.create(path, job)
+        try:
+            job_store.create(path, job)
+        except JobStoreConflict as exc:
+            raise WorkflowError(str(exc), 409) from exc
         _active.add(path)
         try:
             thread_pool.submit(_run, path, job.copy(), work)
