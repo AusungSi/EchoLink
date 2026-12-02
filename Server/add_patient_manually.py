@@ -1,3 +1,4 @@
+import os
 """
 手动添加患者到数据库
 """
@@ -6,7 +7,7 @@ import json
 
 # 配置
 BASE_URL = "http://localhost:8080"
-API_KEY = "zsk123456"
+API_KEY = os.environ["ECHOLINK_API_KEY"]
 DATASET_ID = "1965941012568965121"
 
 # 要添加的患者信息

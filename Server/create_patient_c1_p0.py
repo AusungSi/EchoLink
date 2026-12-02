@@ -1,3 +1,4 @@
+import os
 """
 创建类别1案例0的患者记录
 """
@@ -5,7 +6,7 @@ import requests
 import sys
 
 BASE_URL = "http://localhost:8080"
-API_KEY = "zsk123456"
+API_KEY = os.environ["ECHOLINK_API_KEY"]
 DATABASE_DATASET_ID = "1965941012568965121"
 
 def create_patient_c1_p0():

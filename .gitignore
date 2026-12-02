@@ -58,3 +58,9 @@ MedSAMLite/Resources/server_essentials/medsam_interface/models.zip
 # OS
 Thumbs.db
 Desktop.ini
+
+# Local secrets and machine-specific config
+.env
+.env.*
+!.env.example
+Server/Resources/Config/config.local.yml

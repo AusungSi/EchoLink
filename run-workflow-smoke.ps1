@@ -49,7 +49,7 @@ node (Join-Path $project 'workflow-smoke.mjs')
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 if (-not $p.WaitForExit(15000) -or $p.ExitCode -ne 0) { throw 'Native Slicer did not exit successfully.' }
 $mysql = 'C:\Program Files\MySQL\MySQL Server 8.4\bin\mysql.exe'
-$env:MYSQL_PWD = 'kelin_dev_123'
+$env:MYSQL_PWD = (Get-Content -LiteralPath (Join-Path $runtime 'db-password.txt') -Raw).Trim()
 try {
     $cases = & $mysql --no-defaults --protocol=TCP --host=127.0.0.1 --port=23306 --user=kelin_dev --database=ry_dev --batch --skip-column-names --execute "SELECT COUNT(*) FROM ana_patient WHERE annotation_state='1' AND case_index LIKE '$($env:ECHOLINK_TEST_CASE_PREFIX)%';"
     if ($LASTEXITCODE -ne 0 -or [int]$cases -ne 6) { throw 'Expected all six synthetic cases to be written back.' }

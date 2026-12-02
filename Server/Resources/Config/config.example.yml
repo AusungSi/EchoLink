@@ -1,0 +1,27 @@
+API_KEY: ${ECHOLINK_API_KEY:}
+BASE_URL: http://127.0.0.1:18080
+EXPORT_FOLDER: ./runtime/export
+FILE_REQUEST_BASE_URL: /images
+HOST: http://127.0.0.1:15000
+IMAGE_MAX_SIZE: 16777216
+LAW: lawskernels.npy
+R_EXE_PATH: ${R_EXE_PATH:}
+R_HOME: ${R_HOME:}
+R_SCRIPT_PATH: ${RSCRIPT:}
+TEMP_FOLDER: ./runtime/temp
+UPLOAD_FOLDER: ./runtime/image
+WEB_URL: http://127.0.0.1:18080
+env:
+  r_path: ${R_HOME:}
+server:
+  data-server-url: http://127.0.0.1:18080
+  apikey: ${ECHOLINK_API_KEY:}
+  cache_path: ./runtime/temp
+  host: 127.0.0.1
+  max_file_size: 16777216
+  output_path: ./runtime/image
+  port: 15000
+  temp_path: ./runtime/temp
+  upload_path: ./runtime/image
+  protocol: http://
+  endpoint: /

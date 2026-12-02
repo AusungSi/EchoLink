@@ -20,7 +20,7 @@
 
 - 库名：`ry_dev`
 - 用户名：`kelin_dev`
-- 密码：`kelin_dev_123`
+- 密码：通过本地环境变量 `MYSQL_PASSWORD` 配置
 
 ## 初始化步骤
 

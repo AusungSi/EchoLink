@@ -26,6 +26,7 @@ import ast
 import mimetypes
 import os
 import sys
+import re
 
 from werkzeug.routing import BaseConverter
 
@@ -74,6 +75,18 @@ app.config.from_object(__name__)
 app.config.from_envvar('DEEPZOOM_MULTISERVER_SETTINGS', silent=True)
 app.config['ALLOWED_EXTENSIONS'] = {'png', 'jpg', 'jpeg', 'gif', 'svs'}
 app.config['MAX_CONTENT_LENGTH'] = 32 * 1024 * 1024  # 设置允许的最大响应内容长度为16MB
+
+_ENV_PATTERN = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)(?::([^}]*))?\}")
+
+
+def _expand_config_env(value):
+    if isinstance(value, dict):
+        return {key: _expand_config_env(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_expand_config_env(item) for item in value]
+    if isinstance(value, str):
+        return _ENV_PATTERN.sub(lambda match: os.environ.get(match.group(1), match.group(2) or ''), value)
+    return value
 from flask_server.workflow.api import workflow_bp
 
 app.register_blueprint(workflow_bp)
@@ -245,7 +258,7 @@ if __name__ == '__main__':
     if config_file is not None:
         import yaml
         with open(config_file, 'r', encoding='utf-8-sig') as f:
-            opts.config_data = yaml.load(f.read(), Loader=yaml.FullLoader)
+            opts.config_data = _expand_config_env(yaml.load(f.read(), Loader=yaml.FullLoader))
     for key in ('RADIOMICS_PYTHON', 'RSCRIPT', 'DESKTOP_UPLOAD_TOKEN'):
         if os.environ.get(key):
             opts.config_data[key] = os.environ[key]

@@ -8,7 +8,7 @@ import sys
 
 # 配置
 BASE_URL = "http://localhost:8080"
-API_KEY = "zsk123456"
+API_KEY = os.environ["ECHOLINK_API_KEY"]
 DATABASE_DATASET_ID = "1965941012568965121"
 FILESYSTEM_DATASET_ID = "1B486CEF578B8001"
 DATASET_PATH = r"E:\data\medical-image-platform\data\image\1B486CEF578B8001"

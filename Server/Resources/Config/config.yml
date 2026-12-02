@@ -1,4 +1,4 @@
-API_KEY: zsk123456
+API_KEY: ${ECHOLINK_API_KEY:}
 BASE_URL: http://localhost:8080
 EXPORT_FOLDER: E:\data\medical-image-platform\export
 FILE_REQUEST_BASE_URL: /images
@@ -15,7 +15,7 @@ env:
   r_path: D:\Program Files\R\R-4.5.3
 server:
   data-server-url: http://localhost:8080
-  apikey: zsk123456
+  apikey: ${ECHOLINK_API_KEY:}
   cache_path: E:\data\medical-image-platform\data\temp
   host: 0.0.0.0
   max_file_size: 16777216

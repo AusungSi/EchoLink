@@ -1,13 +1,13 @@
 param(
     [string]$AdminUser = "root",
-    [string]$AdminPassword
+    [string]$AdminPassword,
+    [string]$AppPassword = $env:MYSQL_PASSWORD
 )
 
 $ErrorActionPreference = "Stop"
 
-if (-not $AdminPassword) {
-    throw "Please provide -AdminPassword."
-}
+if (-not $AdminPassword) { throw "Please provide -AdminPassword." }
+if (-not $AppPassword) { throw "Set -AppPassword or MYSQL_PASSWORD." }
 
 $projectRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $mysqlExe = "C:\Program Files\MySQL\MySQL Server 8.4\bin\mysql.exe"
@@ -19,10 +19,22 @@ if (-not (Test-Path $mysqlExe)) {
 }
 
 $env:MYSQL_PWD = $AdminPassword
+New-Item -ItemType Directory -Force -Path (Join-Path $projectRoot "runtime") | Out-Null
 
 try {
     & $mysqlExe -u $AdminUser -e "DROP DATABASE IF EXISTS ry_dev;"
-    & $mysqlExe -u $AdminUser -e "source $($initSql.Replace('\','/'))"
+    & $mysqlExe -u $AdminUser -e "CREATE DATABASE IF NOT EXISTS ry_dev DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+    $userSql = Join-Path $projectRoot 'runtime\dev-user-bootstrap.sql'
+    @"
+CREATE USER IF NOT EXISTS 'kelin_dev'@'localhost' IDENTIFIED BY '$AppPassword';
+CREATE USER IF NOT EXISTS 'kelin_dev'@'127.0.0.1' IDENTIFIED BY '$AppPassword';
+ALTER USER 'kelin_dev'@'localhost' IDENTIFIED BY '$AppPassword';
+ALTER USER 'kelin_dev'@'127.0.0.1' IDENTIFIED BY '$AppPassword';
+GRANT ALL PRIVILEGES ON ry_dev.* TO 'kelin_dev'@'localhost';
+GRANT ALL PRIVILEGES ON ry_dev.* TO 'kelin_dev'@'127.0.0.1';
+FLUSH PRIVILEGES;
+"@ | Set-Content -LiteralPath $userSql -Encoding ascii
+    & $mysqlExe -u $AdminUser -e "source $($userSql.Replace('\','/'))"
 
     # The bundled dump has foreign-key ordering issues, so import it in force mode
     # multiple times to let dependent tables succeed on later passes.
