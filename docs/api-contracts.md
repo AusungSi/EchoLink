@@ -36,3 +36,12 @@ The UI sends `dataset_id`, `case_id`, and `image_id`. It must not send an absolu
 Supported `kind`: `extraction`, `analysis`, `report`, `export`.
 
 Supported states: `queued`, `running`, `waiting_roi`, `saving`, `syncing`, `completed`, `failed`, `cancelled`.
+
+## Job control
+
+```text
+POST /workflow/datasets/{datasetId}/jobs/{jobId}/cancel
+GET  /workflow/datasets/{datasetId}/jobs/{jobId}/retry
+```
+
+Cancellation is idempotent. Retry returns a new-submission instruction and does not overwrite the old artifacts.

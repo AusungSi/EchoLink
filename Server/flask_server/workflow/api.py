@@ -10,8 +10,10 @@ from pathlib import Path
 from flask import Blueprint, current_app, jsonify, request, send_file
 
 from flask_server.utils.thread_manage import thread_pool
+from .executor import WorkflowExecutor
 from .auth import WorkflowError, java_call, require_dataset
-from .catalog import CASE_KEY, dataset_folder, decimal_id, image_catalog, public_row, under, validate_image, write_atomic
+from .catalog import CASE_KEY, dataset_folder, decimal_id, image_catalog, under, validate_image, write_atomic
+from .catalog_service import list_public_images
 from .workers import analysis, export_dataset, extraction, report
 from .contracts import JOB_KINDS, JOB_STATES
 from .job_store import FileJobStore, JobStoreConflict
@@ -23,6 +25,7 @@ _active = set()
 
 
 job_store = FileJobStore(lock=_jobs_lock, active=_active)
+executor = WorkflowExecutor(thread_pool)
 
 
 def read_job(path):
@@ -62,7 +65,7 @@ def context(dataset_id):
 @workflow_bp.get('/datasets/<dataset_id>/images')
 def list_images(dataset_id):
     folder, classes = context(dataset_id)
-    return ok([public_row(r) for r in image_catalog(folder, dataset_id, classes).values()])
+    return ok(list_public_images(folder, dataset_id, classes))
 
 
 @workflow_bp.post('/datasets/<dataset_id>/import')
@@ -215,7 +218,7 @@ def submit(dataset_id):
             raise WorkflowError(str(exc), 409) from exc
         _active.add(path)
         try:
-            thread_pool.submit(_run, path, job.copy(), work)
+            executor.submit(_run, path, job.copy(), work)
         except RuntimeError:
             _active.discard(path)
             raise WorkflowError('任务执行器不可用，请重启服务后重试', 503)
