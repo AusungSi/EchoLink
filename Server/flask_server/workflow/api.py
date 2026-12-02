@@ -21,6 +21,25 @@ _jobs_lock = threading.RLock()
 _active = set()
 
 
+class FileJobStore:
+    """File-backed job store used by the current single-process worker.
+
+    Keeping this seam explicit lets the next phase replace it with Redis or a
+    database without changing the HTTP handlers.
+    """
+    def create(self, path, job):
+        job_store.update(path, job)
+
+    def read(self, path):
+        return read_job(path)
+
+    def update(self, path, job):
+        _write_job(path, job)
+
+
+job_store = FileJobStore()
+
+
 @workflow_bp.errorhandler(WorkflowError)
 def domain_error(error):
     return jsonify(code=error.status, msg=str(error)), error.status
@@ -196,7 +215,7 @@ def submit(dataset_id):
            'source_job': body.get('source_job'), 'progress': 0, 'status': 'queued', 'artifacts': [],
            'error': '', 'created_at': time.time()}
     with _jobs_lock:
-        _write_job(path, job)
+        job_store.create(path, job)
         _active.add(path)
         try:
             thread_pool.submit(_run, path, job.copy(), work)
