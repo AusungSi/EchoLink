@@ -12,7 +12,7 @@ from .catalog import write_atomic
 
 class JobStore(Protocol):
     def create(self, path: Path, job: dict[str, Any]) -> None: ...
-    def get(self, path: Path) -> dict[str, Any]: ...
+    def read(self, path: Path) -> dict[str, Any]:\n        return self.get(path)\n\n    def get(self, path: Path) -> dict[str, Any]: ...
     def update(self, path: Path, job: dict[str, Any]) -> None: ...
 
 
@@ -33,7 +33,7 @@ class FileJobStore:
                 raise JobStoreConflict('任务 ID 已存在')
             write_atomic(path, json.dumps(job, ensure_ascii=False, allow_nan=False).encode('utf-8'))
 
-    def get(self, path: Path) -> dict[str, Any]:
+    def read(self, path: Path) -> dict[str, Any]:\n        return self.get(path)\n\n    def get(self, path: Path) -> dict[str, Any]:
         with self.lock:
             if not path.is_file():
                 raise FileNotFoundError(path)
@@ -57,3 +57,4 @@ class FileJobStore:
                 job.update(cancel_requested=True, status='cancelled', cancelled_at=time.time(), error='任务已取消')
                 self.update(path, job)
             return job
+
