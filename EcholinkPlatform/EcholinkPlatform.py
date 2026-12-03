@@ -4450,88 +4450,17 @@ if __name__ == "__main__":
     # ═══════════════════════════════════════════════════════
 
     def startAnnotationListener(self):
-        """启动标注请求监听服务"""
+        """Start the transport adapter; UI state remains in the Qt queue."""
         try:
-            import threading
-            from http.server import HTTPServer, BaseHTTPRequestHandler
-            import json
-
-            class AnnotationRequestHandler(BaseHTTPRequestHandler):
-                def __init__(self, widget, *args, **kwargs):
-                    self.widget = widget
-                    super().__init__(*args, **kwargs)
-
-                def do_OPTIONS(self):
-                    """处理 CORS 预检请求"""
-                    self.send_response(200)
-                    self.send_header('Access-Control-Allow-Origin', '*')
-                    self.send_header('Access-Control-Allow-Methods', 'POST, OPTIONS')
-                    self.send_header('Access-Control-Allow-Headers', 'Content-Type')
-                    self.end_headers()
-
-                def do_POST(self):
-                    if self.path == '/api/annotation/batch':
-                        import hmac
-                        token = os.environ.get('DESKTOP_UPLOAD_TOKEN')
-                        if token and not hmac.compare_digest(token.encode(), self.headers.get('X-EchoLink-Desktop-Key', '').encode()):
-                            self.send_error(403)
-                            return
-                        try:
-                            print("[Echolink] 收到批量标注请求")
-                            content_length = int(self.headers['Content-Length'])
-                            if not 0 < content_length <= 100_000:
-                                self.send_error(413)
-                                return
-                            post_data = self.rfile.read(content_length)
-                            request_data = json.loads(post_data.decode('utf-8'))
-                            from annotation_protocol import parse_batch_payload, success_payload
-                            dataset_id, image_paths = parse_batch_payload(request_data)
-
-                            print(f"[Echolink] 批量标注: {len(image_paths)} 张图像")
-
-                            self.widget.annotation_request_queue.put({
-                                'type': 'batch',
-                                'items': image_paths,
-                                'dataset_id': dataset_id
-                            })
-
-                            self.send_response(200)
-                            self.send_header('Content-type', 'application/json')
-                            self.send_header('Access-Control-Allow-Origin', '*')
-                            self.send_header('Access-Control-Allow-Methods', 'POST, OPTIONS')
-                            self.end_headers()
-
-                            response = success_payload(len(image_paths))
-                            self.wfile.write(json.dumps(response).encode('utf-8'))
-
-                        except Exception as e:
-                            print(f"[Echolink] 处理批量标注请求失败: {e}")
-                            self.send_response(500)
-                            self.send_header('Content-type', 'application/json')
-                            self.end_headers()
-                            self.wfile.write(json.dumps({"success": False, "message": str(e)}).encode('utf-8'))
-                    else:
-                        self.send_response(404)
-                        self.end_headers()
-
-                def log_message(self, format, *args):
-                    pass
-
-            # 启动服务器线程
-            def run_server():
-                try:
-                    server = HTTPServer(('127.0.0.1', 5555), lambda *args, **kwargs: AnnotationRequestHandler(self, *args, **kwargs))
-                    print(f"[Echolink] HTTP监听服务已启动: http://127.0.0.1:5555")
-                    server.serve_forever()
-                except Exception as e:
-                    print(f"[Echolink] HTTP服务器启动失败: {e}")
-
-            thread = threading.Thread(target=run_server, daemon=True)
-            thread.start()
-            print("[Echolink] HTTP监听线程已启动")
-
-        except Exception as e:
-            print(f"[Echolink] 启动监听服务失败: {e}")
+            from annotation_listener import AnnotationListener
+            self.annotation_listener = AnnotationListener(
+                lambda dataset_id, items: self.annotation_request_queue.put({
+                    'type': 'batch', 'items': items, 'dataset_id': dataset_id
+                })
+            ).start()
+            print('[Echolink] HTTP监听线程已启动: http://127.0.0.1:5555')
+        except Exception as exc:
+            print(f'[Echolink] 启动监听服务失败: {exc}')
             import traceback
             traceback.print_exc()
 
