@@ -1,4 +1,5 @@
 <template>
+  <!-- Legacy task view retained for compatibility; new jobs use WorkflowWorkspace. -->
   <div class="feature-view-shell">
     <div class="feature-view-table-wrap">
       <el-table

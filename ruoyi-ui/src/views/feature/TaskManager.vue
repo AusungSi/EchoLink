@@ -1,4 +1,5 @@
 <template>
+  <!-- Legacy task view retained for compatibility; new jobs use WorkflowWorkspace. -->
   <div style="height: 100%">
     <el-table @current-change="handleCurrentChange" :highlight-current-row="!multiSelect"
               :row-key="(row)=>{return row.id}" ref="multipleTable" v-loading="loading" :data="taskList"

@@ -149,12 +149,11 @@ export const constantRoutes = [
           },
           {
             path: 'history',
-            component: () => import('@/views/feature/TaskManager'),
+            redirect: '/feature/extraction',
           },
           {
             path: 'history-analysis',
-            component: () => import('@/views/feature/FeatureView'),
-
+            redirect: '/feature/view',
           }
         ]
       },
