@@ -5,7 +5,8 @@ param(
     [string]$WorkflowRuntime,
     [string]$WebViewPython,
     [string]$WebUrl = 'http://127.0.0.1:28000',
-    [string]$AiServerUrl = 'http://127.0.0.1:15000'
+    [string]$AiServerUrl = 'http://127.0.0.1:15000',
+    [string]$EmbedToken = $env:ECHOLINK_EMBED_TOKEN
 )
 $ErrorActionPreference = 'Stop'
 $verificationRoot = Join-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) 'runtime\verify'
@@ -40,6 +41,7 @@ if (-not $WebViewPython) {
 }
 if ($WebViewPython) { $env:ECHOLINK_WEBVIEW_PYTHON = (Resolve-Path -LiteralPath $WebViewPython).Path }
 $env:ECHOLINK_WEB_URL = $WebUrl
+if ($EmbedToken) { $env:ECHOLINK_EMBED_TOKEN = $EmbedToken }
 $env:MEDSAM_AI_SERVER_URL = $AiServerUrl
 $bootstrap = (Join-Path $PSScriptRoot 'EcholinkPlatform\load-echolink-slicer.py').Replace('\', '/').Replace("'", "\'")
 $code = "import runpy; runpy.run_path('$bootstrap')"

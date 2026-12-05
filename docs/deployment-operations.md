@@ -82,3 +82,28 @@ Workflow 任务会在 `job.json` 中保存：
 - `image_count`：任务涉及的图像数量，不保存患者图像内容。
 
 日志会记录请求完成、任务排队、进度、完成、取消、失败以及 Java 同步耗时。日志中不记录 Authorization、API Key、密码或 Token。
+## 生产 WSGI 启动
+
+开发环境仍可使用：
+
+```powershell
+.\start-workflow-dev.ps1
+```
+
+生产或准生产环境使用 Waitress WSGI：
+
+```powershell
+python -m pip install -r Server\requirements-prod.txt
+.\start-workflow-prod.ps1 -RuntimeRoot D:\project\kelin\runtime\workflow-prod -JavaJar D:\path\ruoyi-admin.jar
+```
+
+生产模式通过 `flask_server.wsgi:app` 启动，不使用 Flask development server，并使用 8 个 Waitress 工作线程。
+## Slicer 登录态同步
+
+推荐让用户在同一个 Slicer 内嵌 WebWidget 中完成登录；原生 WebWidget 会复用其 Cookie，会话在同一配置下可持续使用。若部署需要由受控启动脚本注入短期 JWT，可使用：
+
+```powershell
+.\start-slicer-dev.ps1 -WorkflowRuntime D:\project\kelin\runtime\workflow-dev -EmbedToken $env:ECHOLINK_EMBED_TOKEN
+```
+
+Token 只在 `showSide=false` 的内嵌页面启动时使用，前端写入 Cookie 后会立即从地址栏和浏览器历史中移除 `embedToken`。不要把长期 Token 写入脚本、仓库或截图；生产环境应使用短期、可轮换的 Token。

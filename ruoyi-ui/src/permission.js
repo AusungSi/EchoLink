@@ -16,9 +16,18 @@ function bootstrapEcholinkEmbedToken() {
     if (typeof window === 'undefined') return
     const q = new URLSearchParams(window.location.search)
     if (q.get('showSide') !== 'false') return
-    const t = process.env.VUE_APP_ECHOLINK_EMBED_TOKEN
+    const queryToken = q.get('embedToken')
+    const configuredToken = process.env.VUE_APP_ECHOLINK_EMBED_TOKEN
+    const t = queryToken || configuredToken
     if (t && String(t).trim() && !getToken()) {
       setToken(String(t).trim())
+      // Do not leave a JWT in browser history, screenshots or copied URLs.
+      if (queryToken && window.history && window.history.replaceState) {
+        q.delete('embedToken')
+        const cleanQuery = q.toString()
+        const cleanUrl = `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ''}${window.location.hash || ''}`
+        window.history.replaceState({}, document.title, cleanUrl)
+      }
     }
   } catch (e) {
     /* ignore */
@@ -70,7 +79,7 @@ router.beforeEach((to, from, next) => {
       // 在免登录白名单，直接进入
       next()
     } else if (isEcholinkEmbedDataOrAnalysis(to)) {
-      // Echolink 壳内嵌：直接进入数据/分析页（不先跳登录）。接口需 JWT：可配 .env 的 VUE_APP_ECHOLINK_EMBED_TOKEN，或在同一 WebView 内登录一次后 Cookie 会持久化
+      // Echolink 壳内嵌：直接进入数据/分析页（不先跳登录）。接口需 JWT：可通过短期 embedToken、构建时 VUE_APP_ECHOLINK_EMBED_TOKEN，或在同一 WebView 内登录一次后 Cookie 持久化
       next()
     } else {
       next(`/login?redirect=${to.fullPath}`) // 否则全部重定向到登录页

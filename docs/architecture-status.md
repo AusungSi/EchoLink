@@ -9,7 +9,7 @@
 - 阶段 4：Slicer listener、annotation protocol、掩膜 IO、引擎目录、统一推理适配层、ROI/图像采集边界、重复方法清理和原生 WebWidget 生命周期适配第一轮完成
 - 阶段 5：Workflow 成为正式入口；旧 Feature 配置、结果和历史 URL 显示迁移提示，不再提交旧任务
 - 阶段 6：`ana_image` 实体、Mapper、Service、数据库脚本和工作流登记/重建索引接口完成第一轮
-- 阶段 7：部署文档、WebWidget 清理、索引幂等性、Dify 说明、Workflow 请求/任务可观测性、readiness、推理耗时和任务清理第一轮完成；仍需生产 WSGI 部署
+- 阶段 7：部署文档、WebWidget 清理、登录态同步、索引幂等性、Dify 说明、Workflow 请求/任务可观测性、readiness、推理耗时、任务清理和 WSGI 入口第一轮完成；Waitress 生产启动已验收
 
 本轮验证：
 
@@ -21,8 +21,10 @@
 - MedSAMLite 推理接口契约测试：2 项通过
 - ROI/图像采集测试：3 项通过
 - 原子文件写入和任务清理测试：2 项通过
-- Python 测试总计：23 项通过
+- Python 测试总计：25 项通过
 - 完整 Slicer E2E：再次通过；验收脚本已兼容 Slicer 业务成功但进程退出延迟的情况
+- Slicer 登录态同步：短期 `embedToken` 注入、Cookie 写入和 URL 清理已实现；同一 WebWidget 内登录 Cookie 持久化已保留
+- WSGI 入口导入检查：通过；Waitress 生产进程启动和 `/server/control/ready` 验证通过
 - Workflow 任务清理策略测试：1 项通过
 - Workflow 测试：8 项通过
 - Vue 生产构建：通过，存在原项目已有 CSS 顺序和 bundle 体积警告

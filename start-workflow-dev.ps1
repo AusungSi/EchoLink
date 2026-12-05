@@ -10,7 +10,8 @@ param(
     [int]$PythonPort = 25000,
     [int]$MySqlPort = 24001,
     [int]$RedisPort = 26379,
-    [switch]$BuildJava
+    [switch]$BuildJava,
+    [switch]$PythonProduction
 )
 $ErrorActionPreference = 'Stop'
 $project = $PSScriptRoot
@@ -160,8 +161,16 @@ $cfg = @{
 $config = Join-Path $root 'workflow-config.json'
 $cfg | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $config -Encoding utf8
 $env:PYTHONDONTWRITEBYTECODE='1'
-$entry = Join-Path $project 'Server\flask_server\utils\app.py'
-Launch 'python' $PythonPort $PythonExe "`"$entry`" --config-file $config" (Join-Path $project 'Server')
+$env:ECHOLINK_CONFIG_FILE = $config
+if ($PythonProduction) {
+    & $PythonExe -c "import waitress" 2>$null
+    if ($LASTEXITCODE -ne 0) { throw 'PythonProduction requires waitress. Install Server/requirements-prod.txt in the selected Python environment.' }
+    $pythonArguments = "-m waitress --listen=127.0.0.1:$PythonPort --threads=8 flask_server.wsgi:app"
+} else {
+    $entry = Join-Path $project 'Server\flask_server\utils\app.py'
+    $pythonArguments = "`"$entry`" --config-file $config"
+}
+Launch 'python' $PythonPort $PythonExe $pythonArguments (Join-Path $project 'Server')
 Wait-Http "http://127.0.0.1:$PythonPort/server/control/ready" 'Python'
 $env:VUE_APP_BASE_API = '/java-api'
 $env:ECHOLINK_JAVA_TARGET = $base

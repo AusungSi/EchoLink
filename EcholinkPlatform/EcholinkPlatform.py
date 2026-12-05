@@ -16,6 +16,7 @@ import json
 import html
 import time
 import logging
+from urllib.parse import quote, urlsplit, urlunsplit, parse_qsl
 from datetime import datetime
 from slicer.ScriptedLoadableModule import *
 
@@ -2488,6 +2489,22 @@ class EcholinkPlatformWidget(ScriptedLoadableModuleWidget):
 
         return container
 
+    def _native_web_url(self, url):
+        """Add an optional one-time embed token, never by default."""
+        token = os.environ.get('ECHOLINK_EMBED_TOKEN', '').strip()
+        if not token:
+            return url
+        try:
+            parts = urlsplit(str(url))
+            query = parse_qsl(parts.query, keep_blank_values=True)
+            if not any(key == 'embedToken' for key, _ in query):
+                query.append(('embedToken', token))
+            return urlunsplit((parts.scheme, parts.netloc, parts.path, '&'.join(
+                f'{quote(str(k))}={quote(str(v))}' for k, v in query), parts.fragment))
+        except Exception as exc:
+            print(f'[Echolink] 构造登录态同步 URL 失败: {exc}')
+            return url
+
     def _native_web_manager_instance(self):
         """Lazy-load the small WebWidget lifecycle adapter (Slicer import safe)."""
         if self._native_web_manager is None:
@@ -2507,7 +2524,7 @@ class EcholinkPlatformWidget(ScriptedLoadableModuleWidget):
         if os.environ.get('ECHOLINK_DISABLE_NATIVE_WEBVIEW') == '1':
             return False
         try:
-            return self._native_web_manager_instance().create_or_navigate(host, url, slot_name)
+            return self._native_web_manager_instance().create_or_navigate(host, self._native_web_url(url), slot_name)
         except Exception as exc:
             print(f'[Echolink] Slicer 原生 WebWidget 加载失败: {exc}')
             return False

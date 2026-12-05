@@ -105,6 +105,34 @@ def _expand_config_env(value):
     if isinstance(value, str):
         return _ENV_PATTERN.sub(lambda match: os.environ.get(match.group(1), match.group(2) or ''), value)
     return value
+
+
+def configure_app(config_file=None, config_data=None):
+    """Load runtime configuration for both the dev server and a WSGI server."""
+    if config_file is None:
+        local_config = os.path.join(server_root, 'Resources', 'Config', 'config.local.yml')
+        default_config = os.path.join(server_root, 'Resources', 'Config', 'config.yml')
+        if os.path.exists(local_config):
+            config_file = local_config
+        elif os.path.exists(default_config):
+            config_file = default_config
+    data = dict(config_data or {})
+    if config_file is not None:
+        import yaml
+        with open(config_file, 'r', encoding='utf-8-sig') as stream:
+            loaded = _expand_config_env(yaml.load(stream.read(), Loader=yaml.FullLoader) or {})
+        data.update(loaded)
+    for key in ('RADIOMICS_PYTHON', 'RSCRIPT', 'DESKTOP_UPLOAD_TOKEN'):
+        if os.environ.get(key):
+            data[key] = os.environ[key]
+    app.config['config'] = data
+    app.config['API_KEY'] = data.get('API_KEY', '')
+    app.config['UPLOAD_FOLDER'] = data.get('UPLOAD_FOLDER', '')
+    app.config['IMAGE_MAX_SIZE'] = data.get('IMAGE_MAX_SIZE')
+    init_request_config(data)
+    return app
+
+
 from flask_server.workflow.api import workflow_bp
 
 app.register_blueprint(workflow_bp)
@@ -230,64 +258,29 @@ def parse_dict(s):
 
 
 if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description='Process some integers.')
-
-    # 添加选项
-    parser.add_argument('-B', '--ignore-bounds', dest='DEEPZOOM_LIMIT_BOUNDS', default=True, action='store_false',
-                        help='display entire scan area')
+    parser = argparse.ArgumentParser(description='EchoLink Python service')
+    parser.add_argument('-B', '--ignore-bounds', dest='DEEPZOOM_LIMIT_BOUNDS', default=True, action='store_false')
     parser.add_argument('-c', '--config', metavar='FILE', dest='config', help='config file')
-    parser.add_argument('-d', '--debug', dest='DEBUG', action='store_true',
-                        help='run in debugging mode (insecure)')
-    parser.add_argument('-e', '--overlap', metavar='PIXELS', dest='DEEPZOOM_OVERLAP', type=int,
-                        help='overlap of adjacent tiles [1]')
-    parser.add_argument('-f', '--format', metavar='{jpeg|png}', dest='DEEPZOOM_FORMAT',
-                        help='image format for tiles [jpeg]')
-    parser.add_argument('-l', '--listen', metavar='ADDRESS', dest='host', default='127.0.0.1',
-                        help='address to listen on [127.0.0.1]')
-    parser.add_argument('-p', '--port', metavar='PORT', dest='port', type=int, default=5000,
-                        help='port to listen on [5000]')
-    parser.add_argument('-Q', '--quality', metavar='QUALITY', dest='DEEPZOOM_TILE_QUALITY', type=int,
-                        help='JPEG compression quality [75]')
-    parser.add_argument('-s', '--size', metavar='PIXELS', dest='DEEPZOOM_TILE_SIZE', type=int,
-                        help='tile size [224]')
-    parser.add_argument('--config-data', type=parse_dict,default={},
-                        help='max file size')
-    parser.add_argument('--config-file', type=str,default=None,
-                        help='max file size')
-    opts = parser.parse_args()  # 选项 参数值
+    parser.add_argument('-d', '--debug', dest='DEBUG', action='store_true', help='run in debugging mode (insecure)')
+    parser.add_argument('-e', '--overlap', metavar='PIXELS', dest='DEEPZOOM_OVERLAP', type=int)
+    parser.add_argument('-f', '--format', metavar='{jpeg|png}', dest='DEEPZOOM_FORMAT')
+    parser.add_argument('-l', '--listen', metavar='ADDRESS', dest='host', default='127.0.0.1')
+    parser.add_argument('-p', '--port', metavar='PORT', dest='port', type=int, default=5000)
+    parser.add_argument('-Q', '--quality', metavar='QUALITY', dest='DEEPZOOM_TILE_QUALITY', type=int)
+    parser.add_argument('-s', '--size', metavar='PIXELS', dest='DEEPZOOM_TILE_SIZE', type=int)
+    parser.add_argument('--config-data', type=parse_dict, default={})
+    parser.add_argument('--config-file', type=str, default=None)
+    opts = parser.parse_args()
     config_file = opts.config_file
-    # Load config file if specified
-    # if opts.config is not None:
-    #     app.config.from_pyfile(opts.config)
-    # Overwrite only those settings specified on the command line
-    for k in dir(opts):
-        if not k.startswith('_') and getattr(opts, k) is None:
-            delattr(opts, k)
-    app.config.from_object(opts)
-    # Set slide directory
-    if config_file is None:
-        local_config = os.path.join(server_root, 'Resources', 'Config', 'config.local.yml')
-        default_config = os.path.join(server_root, 'Resources', 'Config', 'config.yml')
-        if os.path.exists(local_config):
-            config_file = local_config
-        elif os.path.exists(default_config):
-            config_file = default_config
-
-    if config_file is not None:
-        import yaml
-        with open(config_file, 'r', encoding='utf-8-sig') as f:
-            opts.config_data = _expand_config_env(yaml.load(f.read(), Loader=yaml.FullLoader))
-    for key in ('RADIOMICS_PYTHON', 'RSCRIPT', 'DESKTOP_UPLOAD_TOKEN'):
-        if os.environ.get(key):
-            opts.config_data[key] = os.environ[key]
-    app.config['config'] = opts.config_data
-    app.config['API_KEY'] = app.config['config']['API_KEY']
-    app.config['UPLOAD_FOLDER'] = app.config['config']['UPLOAD_FOLDER']
-    app.config['IMAGE_MAX_SIZE'] = app.config['config']['IMAGE_MAX_SIZE']
-    init_request_config(opts.config_data)
+    cli_data = dict(opts.config_data or {})
+    for key in ('DEEPZOOM_LIMIT_BOUNDS', 'DEEPZOOM_OVERLAP', 'DEEPZOOM_FORMAT', 'DEEPZOOM_TILE_QUALITY', 'DEEPZOOM_TILE_SIZE', 'DEBUG'):
+        value = getattr(opts, key, None)
+        if value is not None:
+            app.config[key] = value
+    configure_app(config_file, cli_data)
     run_host = opts.host
     run_port = opts.port
-    if config_file is not None and '--port' not in sys.argv and '-p' not in sys.argv:
+    if '--port' not in sys.argv and '-p' not in sys.argv:
         run_host = app.config['config'].get('server', {}).get('host', run_host)
         run_port = app.config['config'].get('server', {}).get('port', run_port)
     app.run(host=run_host, port=run_port)
