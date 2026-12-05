@@ -36,6 +36,10 @@ $env:DRUID_LOGIN_PASSWORD = "..."
 
 默认使用 Slicer 原生 `qSlicerWebWidget`。外部浏览器是稳定回退。
 
+## 运行检查
+
+Python 提供 `GET /server/control/ready`，用于确认服务已启动，并返回 R 与 PyRadiomics 是否已配置。该接口不返回本地路径、密钥或患者信息。
+
 ## 监控
 
 部署时必须采集：

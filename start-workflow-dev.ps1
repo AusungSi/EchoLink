@@ -162,7 +162,7 @@ $cfg | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $config -Encoding utf8
 $env:PYTHONDONTWRITEBYTECODE='1'
 $entry = Join-Path $project 'Server\flask_server\utils\app.py'
 Launch 'python' $PythonPort $PythonExe "`"$entry`" --config-file $config" (Join-Path $project 'Server')
-Wait-Http "http://127.0.0.1:$PythonPort/server/control/info" 'Python'
+Wait-Http "http://127.0.0.1:$PythonPort/server/control/ready" 'Python'
 $env:VUE_APP_BASE_API = '/java-api'
 $env:ECHOLINK_JAVA_TARGET = $base
 $env:ECHOLINK_PYTHON_TARGET = "http://127.0.0.1:$PythonPort"
