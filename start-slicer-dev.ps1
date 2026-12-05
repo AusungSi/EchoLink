@@ -4,7 +4,7 @@ param(
     [string]$DependencyDir,
     [string]$WorkflowRuntime,
     [string]$WebViewPython,
-    [string]$WebUrl = 'http://127.0.0.1:18001',
+    [string]$WebUrl = 'http://127.0.0.1:28000',
     [string]$AiServerUrl = 'http://127.0.0.1:15000'
 )
 $ErrorActionPreference = 'Stop'

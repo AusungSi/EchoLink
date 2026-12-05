@@ -2578,7 +2578,7 @@ class EcholinkPlatformWidget(ScriptedLoadableModuleWidget):
     # ══════════════════════════════════════
 
     # Vue网页URL（可配置）
-    WEB_BASE_URL = os.environ.get("ECHOLINK_WEB_URL", "http://127.0.0.1:18001").rstrip("/")
+    WEB_BASE_URL = os.environ.get("ECHOLINK_WEB_URL", "http://127.0.0.1:28000").rstrip("/")
     VUE_URL = f"{WEB_BASE_URL}/?showSide=false"
     ANALYSIS_URL = f"{WEB_BASE_URL}/?showSide=false&page=feature/view"
 
