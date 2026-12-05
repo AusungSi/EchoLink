@@ -4,6 +4,7 @@ import io
 import os
 import re
 import tempfile
+import time
 from pathlib import Path
 
 from PIL import Image
@@ -91,6 +92,21 @@ def write_atomic(path, payload):
     try:
         with os.fdopen(fd, 'wb') as f:
             f.write(payload)
-        os.replace(temp, path)
+        last_error = None
+        for attempt in range(5):
+            try:
+                os.replace(temp, path)
+                last_error = None
+                break
+            except PermissionError as exc:
+                # Windows file scanners and thumbnail/index readers can briefly
+                # hold the destination. Retry the atomic swap before failing the
+                # workflow task; never fall back to a partial write.
+                last_error = exc
+                if attempt == 4:
+                    raise
+                time.sleep(0.02 * (attempt + 1))
+        if last_error is not None:
+            raise last_error
     finally:
         Path(temp).unlink(missing_ok=True)

@@ -32,6 +32,14 @@ job_store = FileJobStore(lock=_jobs_lock, active=_active)
 executor = WorkflowExecutor(thread_pool)
 
 
+def _cleanup_retention_seconds():
+    raw = current_app.config.get('config', {}).get('WORKFLOW_JOB_RETENTION_SECONDS', 7 * 24 * 3600)
+    try:
+        return max(3600, min(float(raw), 90 * 24 * 3600))
+    except (TypeError, ValueError):
+        return 7 * 24 * 3600
+
+
 def read_job(path):
     try:
         return job_store.get(path)
@@ -256,6 +264,9 @@ def _selected(catalog, ids, needs_mask):
 def list_jobs(dataset_id):
     require_dataset(dataset_id)
     root = job_root(dataset_id)
+    removed = job_store.cleanup(root, _cleanup_retention_seconds())
+    if removed:
+        log_event('workflow.cleanup', dataset_id=dataset_id, removed=removed)
     results = [read_job(path) for path in root.glob('*/job.json') if path.resolve().is_relative_to(root)]
     return ok(sorted(results, key=lambda item: item['created_at'], reverse=True)[:100])
 

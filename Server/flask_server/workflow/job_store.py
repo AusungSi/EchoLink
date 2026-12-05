@@ -53,6 +53,37 @@ class FileJobStore:
         with self.lock:
             write_atomic(path, json.dumps(job, ensure_ascii=False, allow_nan=False).encode('utf-8'))
 
+    def cleanup(self, root: Path, retention_seconds: float, now: float | None = None) -> int:
+        """Delete old terminal job directories, keeping active/unfinished jobs."""
+        root = Path(root).resolve()
+        if retention_seconds <= 0 or not root.is_dir():
+            return 0
+        cutoff = (now if now is not None else time.time()) - retention_seconds
+        removed = 0
+        with self.lock:
+            for job_file in root.glob('*/job.json'):
+                try:
+                    job_path = job_file.resolve()
+                    if not job_path.is_relative_to(root) or job_path.parent in self.active:
+                        continue
+                    job = json.loads(job_path.read_text(encoding='utf-8'))
+                    if job.get('status') not in {'completed', 'failed', 'cancelled'}:
+                        continue
+                    finished = float(job.get('finished_at') or job.get('created_at') or 0)
+                    if finished > cutoff:
+                        continue
+                    for child in sorted(job_path.parent.rglob('*'), reverse=True):
+                        if child.is_file() or child.is_symlink():
+                            child.unlink(missing_ok=True)
+                        elif child.is_dir():
+                            child.rmdir()
+                    job_path.parent.rmdir()
+                    removed += 1
+                except (OSError, ValueError, TypeError, json.JSONDecodeError):
+                    # Cleanup is best-effort and must never break a user request.
+                    continue
+        return removed
+
     def request_cancel(self, path: Path) -> dict[str, Any]:
         with self.lock:
             if not path.is_file():

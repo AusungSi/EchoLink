@@ -67,7 +67,7 @@ Python 提供 `GET /server/control/ready`，用于确认服务已启动，并返
 - Python 只监听内网或本机
 - Slicer 桌面 Token 唯一且可轮换
 - 上传大小和图像格式限制已启用
-- 任务目录有清理策略
+- 任务目录有清理策略（默认保留 7 天，可通过 `WORKFLOW_JOB_RETENTION_SECONDS` 调整，范围 1 小时至 90 天）
 - 真实病例不写入调试日志
 
 ## 请求和任务追踪

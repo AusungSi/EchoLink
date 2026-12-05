@@ -153,7 +153,7 @@ $base = "http://127.0.0.1:$JavaPort"
 $cfg = @{
     API_KEY=$key; BASE_URL=$base; WEB_URL=$base; HOST="http://127.0.0.1:$PythonPort"; IMAGE_MAX_SIZE=16777216;
     UPLOAD_FOLDER=(Join-Path $root 'image'); EXPORT_FOLDER=(Join-Path $root 'export'); TEMP_FOLDER=(Join-Path $root 'temp');
-    RSCRIPT=$Rscript; RADIOMICS_PYTHON=$RadiomicsPython; R_EXE_PATH=''; R_HOME=''; R_SCRIPT_PATH='';
+    RSCRIPT=$Rscript; RADIOMICS_PYTHON=$RadiomicsPython; R_EXE_PATH=''; R_HOME=''; R_SCRIPT_PATH=''; WORKFLOW_JOB_RETENTION_SECONDS=604800;
     WORKFLOW_REQUIRE_BRIDGE_AUTH=$true; DESKTOP_UPLOAD_TOKEN=$desktop; FILE_REQUEST_BASE_URL='/images'; LAW='lawskernels.npy';
     server=@{host='127.0.0.1';port=$PythonPort;'data-server-url'=$base;apikey=$key}
 }

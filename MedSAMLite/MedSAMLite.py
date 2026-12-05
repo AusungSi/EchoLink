@@ -2005,30 +2005,17 @@ class MedSAMLiteWidget(ScriptedLoadableModuleWidget, VTKObservationMixin):
         # 显示确认消息
         self._echolink_status_message(f"正在为图像 {current_node.GetName()} 创建ROI", 2000)
         
-        # 删除可能存在的旧ROI
         try:
-            existing_roi = slicer.util.getNode("R")
-            if existing_roi:
-                slicer.mrmlScene.RemoveNode(existing_roi)
-                print("已删除现有ROI")
-        except:
-            pass
-            
-        # Create a new ROI that will be fit to volumeNode
-        roiNode = slicer.mrmlScene.AddNewNodeByClass("vtkMRMLMarkupsROINode", "R")
-        try:
-            roiNode.CreateDefaultDisplayNodes()
-        except Exception:
-            pass
-
-        cropVolumeParameters = slicer.mrmlScene.AddNewNodeByClass("vtkMRMLCropVolumeParametersNode")
-        cropVolumeParameters.SetInputVolumeNodeID(current_node.GetID())
-        cropVolumeParameters.SetROINodeID(roiNode.GetID())
-        slicer.modules.cropvolume.logic().SnapROIToVoxelGrid(cropVolumeParameters)  # optional (rotates the ROI to match the volume axis directions)
-        slicer.modules.cropvolume.logic().FitROIToInputVolume(cropVolumeParameters)
-        slicer.mrmlScene.RemoveNode(cropVolumeParameters)
-
-        self.scaleROI(.85)
+            try:
+                from roi_manager import RoiManager
+            except ImportError:
+                from .roi_manager import RoiManager
+            roi_manager = RoiManager(slicer)
+            roi_manager.create_fitted(current_node, name='R', scale=0.85)
+        except Exception as exc:
+            print(f"[Attach ROI] 创建 ROI 失败: {exc}")
+            _medlite_user_alert(True, f"创建 ROI 失败: {exc}")
+            return
 
         # 与原先「2D Selection」相同：压成单层并贴到当前切片，切片上才可拖动边角改变大小
         self._apply_roi_2d_slab_to_current_slice()
@@ -3829,6 +3816,7 @@ class MedSAMLiteLogic(ScriptedLoadableModuleLogic):
         """
         ScriptedLoadableModuleLogic.__init__(self, parent)
         self.backend = None
+        self.engine_adapter = None
         # 勿在此处 MedSAM_Interface()：原实现会触发全引擎 import。首次 run_server / 分割时再创建。
 
     def getParameterNode(self):
@@ -4407,193 +4395,7 @@ class MedSAMLiteLogic(ScriptedLoadableModuleLogic):
         # 清除之前的图像数据，确保每次都使用最新的图像
         self.image_data = None
     
-    def captureImage(self):
-        """捕获当前体积节点的图像数据"""
-        # 首先检查选择器中的当前节点
-        current_selected = None
-        if hasattr(self.widget, 'qNodeSelect') and self.widget.qNodeSelect:
-            current_selected = self.widget.qNodeSelect.currentNode()
-            
-        if current_selected:
-            if self.volume_node != current_selected:
-                print(f"更新体积节点从 {self.volume_node.GetName() if self.volume_node else 'None'} 到 {current_selected.GetName()}")
-                self.volume_node = current_selected
-        
-        if self.volume_node is None:
-            # 如果仍然没有体积节点，显示错误信息
-            print("错误: 没有找到体积节点，请在选择器中选择一个图像!")
-            _medlite_user_alert(True, "请先选择一个图像进行处理")
-            return False
-            
-        # 清除旧的图像数据
-        self.image_data = None
-        
-        # 获取最新的体积数据
-        self.image_data = slicer.util.arrayFromVolume(self.volume_node)
-        
-        print(f"已捕获图像, 体积名称: {self.volume_node.GetName()}, 形状: {self.image_data.shape}, 类型: {self.image_data.dtype}")
-        
-        # 如果是彩色图像并且有4个通道(RGBA)，则只保留前3个通道(RGB)
-        if len(self.image_data.shape) == 4 and self.image_data.shape[-1] == 4:
-            self.image_data = self.image_data[:,:,:,:3]
-            
-        return True
-    
-    def sendImage(self, partial=False):
-        self.widget.ui.pbSegment.setEnabled(False)
-        self.widget.ui.pbSegment.setText(_MEDSAM_SEG_TEXT_SENDING)
-
-        # 确保使用最新选择的节点
-        if hasattr(self.widget, 'qNodeSelect') and self.widget.qNodeSelect:
-            current_selected = self.widget.qNodeSelect.currentNode()
-            if current_selected:
-                if self.volume_node != current_selected:
-                    print(f"切换到节点: {current_selected.GetName()}")
-                    self.volume_node = current_selected
-                    self.image_data = None  # 强制重新读取图像数据
-
-        if self.volume_node is None:
-            # 尝试自动刷新图像列表
-            if hasattr(self.widget, 'refreshImageList'):
-                self.widget.refreshImageList()
-                # 再次检查是否有选择的节点
-                if hasattr(self.widget, 'qNodeSelect') and self.widget.qNodeSelect:
-                    current_selected = self.widget.qNodeSelect.currentNode()
-                    if current_selected:
-                        self.volume_node = current_selected
-                        self.image_data = None
-            
-            # 如果仍然没有选择节点，显示错误
-            if self.volume_node is None:
-                _medlite_user_alert(True, "请先选择一个图像进行处理")
-                self.widget.ui.pbSegment.setEnabled(True)
-                self.widget.ui.pbSegment.setText(_MEDSAM_SEG_TEXT_NEED_SEND)
-                return
-        
-        # 检查ROI节点是否存在，如果不存在则自动创建
-        try:
-            roi_node = slicer.util.getNode("R")
-            if roi_node is None:
-                raise Exception("ROI节点不存在")
-        except:
-            # ROI节点不存在，尝试自动创建
-            print("ROI节点不存在，尝试自动创建...")
-            if hasattr(self.widget, '_createAndAttachROI'):
-                self.widget._createAndAttachROI()
-                # 再次检查是否成功创建
-                try:
-                    roi_node = slicer.util.getNode("R")
-                    if roi_node is None:
-                        _medlite_user_alert(True,
-                            "无法创建 ROI。请在影像上按住左键拖拽矩形 ROI，或点右侧工具条「矩形」自动放置兴趣区。"
-                        )
-                        self.widget.ui.pbSegment.setEnabled(True)
-                        self.widget.ui.pbSegment.setText(_MEDSAM_SEG_TEXT_NEED_SEND)
-                        return
-                    else:
-                        print("已自动创建ROI节点")
-                except:
-                    _medlite_user_alert(True,
-                        "无法创建 ROI。请在影像上按住左键拖拽矩形 ROI，或点右侧工具条「矩形」自动放置兴趣区。"
-                    )
-                    self.widget.ui.pbSegment.setEnabled(True)
-                    self.widget.ui.pbSegment.setText(_MEDSAM_SEG_TEXT_NEED_SEND)
-                    return
-            else:
-                _medlite_user_alert(True, "请先拖拽创建 ROI，或使用右侧工具条「矩形」自动放置兴趣区。")
-                self.widget.ui.pbSegment.setEnabled(True)
-                self.widget.ui.pbSegment.setText(_MEDSAM_SEG_TEXT_NEED_SEND)
-                return
-                
-        # 显示确认对话框
-        node_name = self.volume_node.GetName()
-        continueProcess = _medlite_message_question(
-            "确认处理",
-            f"确认使用图像 '{node_name}' 进行分割吗？",
-            QMessageBox.Yes | QMessageBox.No,
-        )
-        if continueProcess == QMessageBox.No:
-            self.widget.ui.pbSegment.setEnabled(True)
-            self.widget.ui.pbSegment.setText(_MEDSAM_SEG_TEXT_NEED_SEND)
-            return
-
-        # 检查和初始化后端
-        if self.backend is None:
-            try:
-                print("初始化backend...")
-                from medsam_interface import MedSAM_Interface
-                self.backend = MedSAM_Interface()
-                self.new_model_loaded = True
-            except Exception as e:
-                error_msg = f"无法初始化分割后端: {str(e)}"
-                print(error_msg)
-                import traceback
-                traceback.print_exc()
-                _medlite_user_alert(True, error_msg)
-                self.widget.ui.pbSegment.setEnabled(True)
-                self.widget.ui.pbSegment.setText(_MEDSAM_SEG_TEXT_NEED_SEND)
-                return
-
-        if self.new_model_loaded or not self.server_ready:
-            print("加载模型...")
-            success = self.run_server()
-            if not success:
-                print("加载模型失败")
-                self.widget.ui.pbSegment.setEnabled(True)
-                self.widget.ui.pbSegment.setText(_MEDSAM_SEG_TEXT_NEED_SEND)
-                return
-            self.new_model_loaded = False
-        
-        # 再次确保backend不为None
-        if self.backend is None:
-            print("错误: 初始化后backend仍然为None!")
-            _medlite_user_alert(True, "内部错误: 分割后端未能正确初始化")
-            self.widget.ui.pbSegment.setEnabled(True)
-            self.widget.ui.pbSegment.setText(_MEDSAM_SEG_TEXT_NEED_SEND)
-            return
-        
-        ############ Partial segmentation
-        if partial:
-            _, _, zrange = self.get_bounding_box()
-            zmin, zmax = zrange
-        else:
-            zmin, zmax = -1, -1
-
-        # 强制重新获取图像数据
-        if not self.captureImage():
-            self.widget.ui.pbSegment.setEnabled(True)
-            self.widget.ui.pbSegment.setText(_MEDSAM_SEG_TEXT_NEED_SEND)
-            return
-
-        try:
-            self.progressbar = _medlite_echo_progress_dialog(
-                _medlite_main_window(), "智能分割", "正在准备图像特征…", show_cancel=False
-            )
-            self.progressbar.minimum = 0
-            self.progressbar.maximum = 100
-            self.progressbar.show()
-
-            self.timer = QTimer()
-            self.timer.timeout.connect(lambda: self.progressCheck(partial))
-            self.timer.start(1000)
-
-            print(f"设置图像 shape={self.image_data.shape}, zmin={zmin}, zmax={zmax}")
-            self.backend.speed_level = 1 if 'Normal' in self.widget.ui.cmbSpeed.currentText else 2 if 'Faster' in self.widget.ui.cmbSpeed.currentText else 3
-            self.backend.set_image(self.image_data, -160, 240, zmin, zmax, recurrent_func=slicer.app.processEvents)
-
-            self.widget.updateAllParameters()
-        except Exception as e:
-            error_msg = f"准备图像嵌入时出错: {str(e)}"
-            print(error_msg)
-            import traceback
-            traceback.print_exc()
-            _medlite_user_alert(True, error_msg)
-            self.widget.ui.pbSegment.setEnabled(True)
-            self.widget.ui.pbSegment.setText(_MEDSAM_SEG_TEXT_NEED_SEND)
-            if hasattr(self, 'progressbar') and self.progressbar:
-                self.progressbar.close()
-            if hasattr(self, 'timer') and self.timer:
-                self.timer.stop()
+    # captureImage/sendImage are defined once below; duplicate legacy versions were removed.
     
     def embedding_prep_wrapper(self, arr, wmin, wmax, zmin, zmax, event):
         print('before sending image')
@@ -4649,7 +4451,11 @@ class MedSAMLiteLogic(ScriptedLoadableModuleLogic):
             
             try:
                 print(f"调用infer (slice_idx={slice_idx}, bbox={bbox}, zrange={zrange})...")
-                seg_data = self.backend.infer(slice_idx, bbox, zrange)
+                inference_started = time.perf_counter()
+                infer_engine = self.engine_adapter or self.backend
+                seg_data = infer_engine.infer(slice_idx, bbox, zrange)
+                inference_ms = int((time.perf_counter() - inference_started) * 1000)
+                print(f"[MedSAMLite][timing] inference_ms={inference_ms} frames={len(seg_data or {})}")
                 
                 frames = list(seg_data.keys())
                 # 创建uint8类型的零矩阵
@@ -5120,14 +4926,21 @@ class MedSAMLiteLogic(ScriptedLoadableModuleLogic):
                 return False
         
         # 验证backend是否正确设置
-        if not hasattr(self.backend, 'infer') or not callable(getattr(self.backend, 'infer', None)):
-            print("Backend实例存在但infer方法不可用")
-            # 尝试重新加载模型
+        # 验证并适配统一推理接口；具体引擎仍由旧 backend 懒加载。
+        try:
+            from inference_engine import BackendEngineAdapter, validate_engine_backend
+        except ImportError:
+            from .inference_engine import BackendEngineAdapter, validate_engine_backend
+        try:
+            validate_engine_backend(self.backend)
+        except Exception as exc:
+            print(f"Backend 接口不完整: {exc}")
             success = self.run_server()
             if not success:
                 print("重新加载模型失败")
                 return False
-        
+            validate_engine_backend(self.backend)
+        self.engine_adapter = BackendEngineAdapter(self.backend)
         return True
 
     # 修改applySegmentation方法，使用新的辅助方法
@@ -5500,35 +5313,29 @@ class MedSAMLiteLogic(ScriptedLoadableModuleLogic):
         self.image_data = None
     
     def captureImage(self):
-        """捕获当前体积节点的图像数据"""
-        # 首先检查选择器中的当前节点
+        """Capture the selected volume through the shared image boundary."""
         current_selected = None
         if hasattr(self.widget, 'qNodeSelect') and self.widget.qNodeSelect:
             current_selected = self.widget.qNodeSelect.currentNode()
-            
         if current_selected:
             if self.volume_node != current_selected:
                 print(f"更新体积节点从 {self.volume_node.GetName() if self.volume_node else 'None'} 到 {current_selected.GetName()}")
                 self.volume_node = current_selected
-        
         if self.volume_node is None:
-            # 如果仍然没有体积节点，显示错误信息
-            print("错误: 没有找到体积节点，请在选择器中选择一个图像!")
             _medlite_user_alert(True, "请先选择一个图像进行处理")
             return False
-            
-        # 清除旧的图像数据
         self.image_data = None
-        
-        # 获取最新的体积数据
-        self.image_data = slicer.util.arrayFromVolume(self.volume_node)
-        
+        try:
+            try:
+                from image_capture import capture_volume_array
+            except ImportError:
+                from .image_capture import capture_volume_array
+            self.image_data = capture_volume_array(slicer.util, self.volume_node)
+        except Exception as exc:
+            print(f"捕获图像失败: {exc}")
+            _medlite_user_alert(True, str(exc))
+            return False
         print(f"已捕获图像, 体积名称: {self.volume_node.GetName()}, 形状: {self.image_data.shape}, 类型: {self.image_data.dtype}")
-        
-        # 如果是彩色图像并且有4个通道(RGBA)，则只保留前3个通道(RGB)
-        if len(self.image_data.shape) == 4 and self.image_data.shape[-1] == 4:
-            self.image_data = self.image_data[:,:,:,:3]
-            
         return True
 
     # 添加一个直接加载模型的方法
