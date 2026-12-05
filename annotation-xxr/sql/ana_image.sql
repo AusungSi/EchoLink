@@ -1,0 +1,21 @@
+CREATE TABLE IF NOT EXISTS ana_image (
+  id BIGINT NOT NULL,
+  data_set BIGINT NOT NULL,
+  patient_id BIGINT NULL,
+  case_index VARCHAR(256) NOT NULL,
+  modality VARCHAR(32) NOT NULL,
+  file_name VARCHAR(512) NOT NULL,
+  relative_path VARCHAR(1024) NOT NULL,
+  file_hash VARCHAR(128) NULL,
+  mask_path VARCHAR(1024) NULL,
+  annotation_state CHAR(1) NOT NULL DEFAULT '0',
+  width INT NULL,
+  height INT NULL,
+  depth INT NULL,
+  create_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  update_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_ana_image_dataset_path (data_set, relative_path),
+  KEY idx_ana_image_patient (patient_id),
+  KEY idx_ana_image_case (data_set, case_index)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

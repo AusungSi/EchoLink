@@ -1,4 +1,6 @@
 """Authenticated dataset workflow (import, feature extraction, R analysis, files and reports)."""
+import hashlib
+import io
 import json
 import os
 import re
@@ -8,6 +10,7 @@ import uuid
 from pathlib import Path
 
 from flask import Blueprint, current_app, jsonify, request, send_file
+from PIL import Image
 
 from flask_server.utils.thread_manage import thread_pool
 from .executor import WorkflowExecutor
@@ -68,6 +71,53 @@ def list_images(dataset_id):
     return ok(list_public_images(folder, dataset_id, classes))
 
 
+def _register_image(dataset_id, row):
+    image = row.get('_image')
+    if image is None or not image.is_file():
+        return None
+    digest = hashlib.sha256()
+    with image.open('rb') as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b''):
+            digest.update(chunk)
+    width = height = None
+    try:
+        with Image.open(image) as opened:
+            width, height = opened.size
+    except Exception:
+        pass
+    mask = row.get('_mask')
+    payload = {
+        'dataSet': str(dataset_id),
+        'patientId': None,
+        'caseIndex': row['case_index'],
+        'modality': row['modality'],
+        'fileName': row['filename'],
+        'relativePath': row['relative_path'],
+        'fileHash': digest.hexdigest(),
+        'maskPath': mask.relative_to(Path(image).parents[3]).as_posix() if mask else None,
+        'annotationState': '1' if mask else '0',
+        'width': width,
+        'height': height,
+        'depth': 1,
+    }
+    patient = java_call('POST', '/patient/patient/workflowCase', json={
+        'dataSet': str(dataset_id), 'caseIndex': row['case_index'],
+    }).get('data')
+    payload['patientId'] = patient
+    return java_call('POST', '/patient/image/workflowImage', json=payload).get('data')
+
+
+@workflow_bp.post('/datasets/<dataset_id>/index')
+def rebuild_index(dataset_id):
+    folder, classes = context(dataset_id)
+    rows = image_catalog(folder, dataset_id, classes)
+    registered = 0
+    for row in rows.values():
+        _register_image(dataset_id, row)
+        registered += 1
+    return ok({'registered': registered, 'images': len(rows)})
+
+
 @workflow_bp.post('/datasets/<dataset_id>/import')
 def import_images(dataset_id):
     # `datasetId` and class IDs are decimal strings; disk directories use uppercase hex.
@@ -104,7 +154,16 @@ def import_images(dataset_id):
             write_atomic(dest, payload)
             existing[dest.name] = dest
             saved.append(dest.relative_to(folder).as_posix())
-    return ok({'patient_id': str(patient_id), 'imported': saved, 'index_required': True}, 201)
+        # Register the imported files immediately.  The explicit index endpoint
+        # remains available for old folders and files copied outside this API.
+        for relative in saved:
+            image_path = folder / relative
+            row = {
+                'case_index': case, 'modality': modality, 'filename': image_path.name,
+                'relative_path': relative, '_image': image_path, '_mask': None,
+            }
+            _register_image(dataset_id, row)
+    return ok({'patient_id': str(patient_id), 'imported': saved, 'index_required': False}, 201)
 
 
 def job_root(dataset_id):

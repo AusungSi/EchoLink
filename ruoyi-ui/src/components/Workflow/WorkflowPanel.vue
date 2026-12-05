@@ -21,6 +21,7 @@
       <el-tab-pane label="特征提取与数据导出" name="extraction">
         <div class="workflow-toolbar">
           <el-button size="small" @click="refresh">刷新影像和任务</el-button>
+          <el-button size="small" :loading="busy" @click="rebuildIndex">重建影像索引</el-button>
           <el-select v-model="method" size="small">
             <el-option label="基础特征" value="basic" /><el-option label="PyRadiomics" value="radiomics" />
           </el-select>
@@ -132,6 +133,15 @@ export default {
         this.$message.success(`已导入 ${result.imported.length} 张图像。请重建数据集索引。`)
         this.files = []
         this.$refs.fileInput.value = ''
+        await this.refresh()
+      } catch (err) { this.error = err.message } finally { this.busy = false }
+    },
+    async rebuildIndex() {
+      this.error = ''
+      this.busy = true
+      try {
+        const result = await workflowRequest(this.dataset.id, 'index', { method: 'POST' })
+        this.$message.success(`已登记 ${result.registered} 张影像`)
         await this.refresh()
       } catch (err) { this.error = err.message } finally { this.busy = false }
     },

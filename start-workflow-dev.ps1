@@ -118,6 +118,11 @@ if (-not (Test-Path -LiteralPath $seeded)) {
     if ($LASTEXITCODE -ne 0) { throw 'Could not import the demo database. Use a new RuntimeRoot to retry.' }
     'Initialized without modifying any existing database.' | Set-Content -LiteralPath $seeded -Encoding ascii
 }
+$imageSchema = Join-Path $project 'annotation-xxr\sql\ana_image.sql'
+if (Test-Path -LiteralPath $imageSchema) {
+    & $mysqlCli @mysqlArgs --default-character-set=utf8mb4 --execute "source $($imageSchema.Replace('\','/'))"
+    if ($LASTEXITCODE -ne 0) { throw 'Could not install ana_image schema.' }
+}
 Remove-Item Env:MYSQL_PWD -ErrorAction SilentlyContinue
 $redisConfig = Join-Path $root 'redis.conf'
 "bind 127.0.0.1`nport $RedisPort`nsave `"`"`nappendonly no`n" | Set-Content -LiteralPath $redisConfig -Encoding ascii

@@ -120,19 +120,22 @@ export const constantRoutes = [
         meta: {title: '特征提取', affix: true},
         children: [{
           path: 'config/:id',
-          component: () => import('@/views/feature/FeatureInfoIndex'),
+          component: () => import('@/components/Workflow/LegacyFeatureRedirect.vue'),
+          props: { target: '/feature/extraction', targetTab: 'extraction' },
           name: 'featureExtractionIndex',
           meta: {title: '特征提取', affix: true},
         },
           {
             path: 'view/config/:id',
-            component: () => import('@/views/feature/FeatureViewConfig.vue'),
+            component: () => import('@/components/Workflow/LegacyFeatureRedirect.vue'),
+            props: { target: '/feature/view', targetTab: 'analysis' },
             name: 'FeatureViewConfigIndex',
             meta: {title: '特征提取', affix: true},
           },
           {
             path: 'view/result/:id',
-            component: () => import('@/views/feature/FeatureResultView.vue'),
+            component: () => import('@/components/Workflow/LegacyFeatureRedirect.vue'),
+            props: { target: '/feature/view', targetTab: 'analysis' },
             name: 'FeatureResultView',
             meta: {title: '特征提取', affix: true},
           },
@@ -149,11 +152,13 @@ export const constantRoutes = [
           },
           {
             path: 'history',
-            redirect: '/feature/extraction',
+            component: () => import('@/components/Workflow/LegacyFeatureRedirect.vue'),
+            props: { target: '/feature/extraction', targetTab: 'extraction' },
           },
           {
             path: 'history-analysis',
-            redirect: '/feature/view',
+            component: () => import('@/components/Workflow/LegacyFeatureRedirect.vue'),
+            props: { target: '/feature/view', targetTab: 'analysis' },
           }
         ]
       },

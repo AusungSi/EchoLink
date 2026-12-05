@@ -1648,6 +1648,8 @@ class EcholinkPlatformWidget(ScriptedLoadableModuleWidget):
     def __init__(self, parent=None):
         # pywebview 窗口句柄（用于嵌入）
         self.webview_hwnd = None
+        self._native_web_manager = None
+        self._webview_cleanup_done = False
         # 共享 WebView：仅在「从智能分析回到数据管理」时写 nav 文件，避免 Vue 已改地址栏后再次 load 入口 URL 造成闪屏
         self._echolink_vue_nav_is_analysis = False
 
@@ -1722,8 +1724,11 @@ class EcholinkPlatformWidget(ScriptedLoadableModuleWidget):
             # 第四步：延迟构建主界面
             print("[Echolink] 延迟加载主界面...")
             qt.QTimer.singleShot(500, self._delayed_build_main_interface)
-            # 提前预启动数据管理 / 智能分析 WebView（欢迎页期间静默加载）
-            qt.QTimer.singleShot(600, self._pre_start_webview_process)
+            # 原生 qSlicerWebWidget 是默认实现。旧的独立 WebEngine 进程仅在显式
+            # 开启外部回退时预启动，避免登录态、窗口句柄和生命周期互相干扰。
+            if (os.environ.get('ECHOLINK_ENABLE_EXTERNAL_WEBVIEW') == '1' or
+                    os.environ.get('ECHOLINK_DISABLE_NATIVE_WEBVIEW') == '1'):
+                qt.QTimer.singleShot(600, self._pre_start_webview_process)
 
             print("✅ [Echolink] 基础界面加载完成!")
         except Exception as e:
@@ -2483,31 +2488,38 @@ class EcholinkPlatformWidget(ScriptedLoadableModuleWidget):
 
         return container
 
+    def _native_web_manager_instance(self):
+        """Lazy-load the small WebWidget lifecycle adapter (Slicer import safe)."""
+        if self._native_web_manager is None:
+            try:
+                from native_webwidget import NativeWebWidgetManager
+            except ImportError:
+                from .native_webwidget import NativeWebWidgetManager
+            self._native_web_manager = NativeWebWidgetManager(self, qt, slicer)
+        return self._native_web_manager
+
     def _create_native_slicer_webview(self, host, url, slot_name):
-        """Use Slicer's own qSlicerWebWidget instead of embedding an external HWND."""
+        """Create or navigate a cached native qSlicerWebWidget.
+
+        The native widget is the stable default.  The old external-window path is
+        intentionally not started unless ECHOLINK_ENABLE_EXTERNAL_WEBVIEW=1.
+        """
         if os.environ.get('ECHOLINK_DISABLE_NATIVE_WEBVIEW') == '1':
             return False
         try:
-            web = getattr(self, slot_name, None)
-            if web is None:
-                web = slicer.qSlicerWebWidget()
-                web.setSizePolicy(qt.QSizePolicy.Expanding, qt.QSizePolicy.Expanding)
-                host.layout().addWidget(web)
-                setattr(self, slot_name, web)
-            web.url = qt.QUrl(url) if hasattr(qt, 'QUrl') else url
-            web.show()
-            print(f'[Echolink] Slicer 原生 WebWidget 已加载: {url}')
-            return True
+            return self._native_web_manager_instance().create_or_navigate(host, url, slot_name)
         except Exception as exc:
             print(f'[Echolink] Slicer 原生 WebWidget 加载失败: {exc}')
             return False
 
     def _native_webview_for_page(self, page_id):
-        if page_id == 'data':
-            return getattr(self, '_native_data_webview', None)
-        if page_id == 'analysis':
-            return getattr(self, '_native_analysis_webview', None)
-        return None
+        slot = {'data': '_native_data_webview', 'analysis': '_native_analysis_webview'}.get(page_id)
+        if not slot:
+            return None
+        manager = getattr(self, '_native_web_manager', None)
+        if manager is not None:
+            return manager.widget(slot)
+        return getattr(self, slot, None)
 
     def _sync_webview_visibility(self, page_id):
         """Win32 控制 WebView 窗口显示/隐藏"""
@@ -2546,8 +2558,9 @@ class EcholinkPlatformWidget(ScriptedLoadableModuleWidget):
             qt.QTimer.singleShot(60, lambda: self._create_native_slicer_webview(
                 self.embed_host_analysis, self.ANALYSIS_URL, '_native_analysis_webview'))
 
-        # Legacy external-window path is retained as an explicit fallback.
-        self._sync_webview_visibility(page_id)
+        # Legacy external-window path is opt-in and only affects an already-running fallback.
+        if os.environ.get('ECHOLINK_ENABLE_EXTERNAL_WEBVIEW') == '1':
+            self._sync_webview_visibility(page_id)
 
         if page_id == 'data' and getattr(self, 'webview_hwnd', None):
             qt.QTimer.singleShot(40, lambda: self._echolink_reparent_shared_webview('data'))
@@ -4448,6 +4461,48 @@ if __name__ == "__main__":
     # ═══════════════════════════════════════════════════════
     # HTTP 监听服务 - 用于接收 Vue 网页的批量标注请求
     # ═══════════════════════════════════════════════════════
+
+    def cleanup(self):
+        """Stop timers/listeners and release embedded browser resources on unload."""
+        if self._webview_cleanup_done:
+            return
+        self._webview_cleanup_done = True
+        for name in ('main_thread_timer', '_embed_resize_timer'):
+            timer = getattr(self, name, None)
+            try:
+                if timer is not None:
+                    timer.stop()
+            except Exception:
+                pass
+        listener = getattr(self, 'annotation_listener', None)
+        try:
+            if listener is not None:
+                listener.stop()
+        except Exception as exc:
+            print('[Echolink] 停止标注监听失败: %s' % exc)
+        manager = getattr(self, '_native_web_manager', None)
+        try:
+            if manager is not None:
+                manager.dispose()
+        except Exception as exc:
+            print('[Echolink] 释放原生 WebWidget 失败: %s' % exc)
+        process = getattr(self, 'webview_process', None)
+        try:
+            if process is not None and process.poll() is None:
+                process.terminate()
+                process.wait(timeout=3)
+        except Exception:
+            try:
+                if process is not None and process.poll() is None:
+                    process.kill()
+            except Exception:
+                pass
+        self.webview_process = None
+        self.webview_hwnd = None
+        try:
+            super().cleanup()
+        except Exception:
+            pass
 
     def startAnnotationListener(self):
         """Start the transport adapter; UI state remains in the Qt queue."""
