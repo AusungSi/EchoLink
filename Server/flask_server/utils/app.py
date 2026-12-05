@@ -39,7 +39,7 @@ from flask_server.utils.request_utils import init_request_config
 
 import time
 import uuid
-from flask import Flask, request, send_file, send_from_directory, jsonify
+from flask import Flask, request, send_file, send_from_directory, jsonify, g
 from flask_cors import cross_origin
 
 from flask_server.feature_analysis.api import feature_analysis_bp
@@ -53,6 +53,7 @@ from flask_server.server_control.api import server_bp
 from flask_server.slicer_comm.slicer_file_comm import slicer_comm_bp
 from flask_server.slicer_comm.compat_routes import slicer_request_compat_bp, annotation_compat_bp, file_comm_compat_bp
 from flask_server.slicer_comm.annotation_save_api import annotation_save_bp, annotation_api_bp
+from flask_server.utils.observability import elapsed_ms, log_event, new_request_id
 
 
 def allowed_file(filename):
@@ -75,6 +76,23 @@ app.config.from_object(__name__)
 app.config.from_envvar('DEEPZOOM_MULTISERVER_SETTINGS', silent=True)
 app.config['ALLOWED_EXTENSIONS'] = {'png', 'jpg', 'jpeg', 'gif', 'svs'}
 app.config['MAX_CONTENT_LENGTH'] = 32 * 1024 * 1024  # 设置允许的最大响应内容长度为16MB
+
+
+@app.before_request
+def _observability_request_start():
+    g.request_started_at = time.perf_counter()
+    g.request_id = new_request_id()
+
+
+@app.after_request
+def _observability_request_end(response):
+    request_id = str(getattr(g, 'request_id', '-'))
+    response.headers['X-Request-ID'] = request_id
+    log_event('request.completed', method=request.method, route=request.path,
+              status=response.status_code,
+              duration_ms=elapsed_ms(getattr(g, 'request_started_at', time.perf_counter())))
+    return response
+
 
 _ENV_PATTERN = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)(?::([^}]*))?\}")
 

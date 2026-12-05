@@ -20,6 +20,7 @@ from .catalog_service import list_public_images
 from .workers import analysis, export_dataset, extraction, report
 from .contracts import JOB_KINDS, JOB_STATES
 from .job_store import FileJobStore, JobStoreConflict
+from flask_server.utils.observability import elapsed_ms, log_event, request_id
 
 workflow_bp = Blueprint('workflow', __name__, url_prefix='/workflow')
 _import_lock = threading.Lock()
@@ -191,22 +192,43 @@ def cancel_job(path):
 
 
 def _run(path, job, work):
+    started = time.perf_counter()
+
     def patch(**values):
         with _jobs_lock:
             job.update(values)
             _write_job(path, job)
+
+    def progress(value):
+        patch(progress=value)
+        if value in (1, 25, 50, 75, 100):
+            log_event('workflow.progress', job_id=job.get('id'), dataset_id=job.get('dataset_id'),
+                      kind=job.get('kind'), progress=value)
+
+    log_event('workflow.started', job_id=job.get('id'), dataset_id=job.get('dataset_id'),
+              kind=job.get('kind'), method=job.get('method'), request_id=job.get('request_id'))
     try:
-        patch(status='running', progress=1)
+        patch(status='running', progress=1, started_at=time.time())
         if job.get('cancel_requested'):
-            patch(status='cancelled', error='任务已取消', finished_at=time.time())
+            patch(status='cancelled', error='任务已取消', finished_at=time.time(),
+                  duration_ms=elapsed_ms(started))
             return
-        files = work(path.parent, lambda value: patch(progress=value))
+        files = work(path.parent, progress)
+        duration = elapsed_ms(started)
         if job.get('cancel_requested'):
-            patch(status='cancelled', error='任务已取消', finished_at=time.time())
+            patch(status='cancelled', error='任务已取消', finished_at=time.time(), duration_ms=duration)
+            log_event('workflow.cancelled', job_id=job.get('id'), dataset_id=job.get('dataset_id'),
+                      duration_ms=duration)
         else:
-            patch(status='completed', progress=100, artifacts=files, finished_at=time.time())
+            patch(status='completed', progress=100, artifacts=files, finished_at=time.time(),
+                  duration_ms=duration)
+            log_event('workflow.completed', job_id=job.get('id'), dataset_id=job.get('dataset_id'),
+                      kind=job.get('kind'), duration_ms=duration, artifact_count=len(files or []))
     except Exception as exc:
-        patch(status='failed', error=str(exc)[:1200], finished_at=time.time())
+        duration = elapsed_ms(started)
+        patch(status='failed', error=str(exc)[:1200], finished_at=time.time(), duration_ms=duration)
+        log_event('workflow.failed', job_id=job.get('id'), dataset_id=job.get('dataset_id'),
+                  kind=job.get('kind'), duration_ms=duration, error=str(exc)[:300])
     finally:
         with _jobs_lock:
             _active.discard(path)
@@ -251,6 +273,7 @@ def submit(dataset_id):
     config = current_app.config['config'].copy()
     if kind in ('extraction', 'export'):
         rows = _selected(image_catalog(folder, dataset_id, classes), body.get('image_ids'), kind == 'extraction')
+        image_count = len(rows)
         if kind == 'extraction':
             if method not in ('basic', 'radiomics'):
                 raise WorkflowError('请选择基础特征或 PyRadiomics')
@@ -258,6 +281,7 @@ def submit(dataset_id):
         else:
             work = lambda out, progress: export_dataset(out, rows, progress)
     elif kind == 'analysis':
+        image_count = None
         features = _source(dataset_id, body.get('source_job'), 'extraction', 'features.csv')
         work = lambda out, progress: analysis(out, features, config, progress)
     elif kind == 'report':
@@ -265,11 +289,12 @@ def submit(dataset_id):
         title = str(body.get('title') or 'EchoLink 统计分析报告').strip()[:120]
         notes = str(body.get('notes') or '')[:4000]
         work = lambda out, progress: report(out, stats, title, notes)
+    image_count = locals().get('image_count')
     uid = uuid.uuid4().hex
     path = _state_path(dataset_id, uid)
     job = {'id': uid, 'dataset_id': dataset_id, 'kind': kind, 'method': method or '',
            'source_job': body.get('source_job'), 'progress': 0, 'status': 'queued', 'artifacts': [],
-           'error': '', 'created_at': time.time()}
+           'error': '', 'created_at': time.time(), 'request_id': request_id(), 'image_count': image_count}
     with _jobs_lock:
         try:
             job_store.create(path, job)
@@ -281,6 +306,7 @@ def submit(dataset_id):
         except RuntimeError:
             _active.discard(path)
             raise WorkflowError('任务执行器不可用，请重启服务后重试', 503)
+    log_event('workflow.queued', job_id=uid, dataset_id=dataset_id, kind=kind, method=method or '', image_count=job.get('image_count'))
     return ok(job, 202)
 
 

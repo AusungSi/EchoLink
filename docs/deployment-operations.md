@@ -65,3 +65,16 @@ $env:DRUID_LOGIN_PASSWORD = "..."
 - 上传大小和图像格式限制已启用
 - 任务目录有清理策略
 - 真实病例不写入调试日志
+
+## 请求和任务追踪
+
+Python 服务会为每个请求生成或接收一个 `request_id`，并通过响应头 `X-Request-ID` 返回。客户端可以传入符合安全字符集的 `X-Request-ID`，非法或过长的值会被替换为新的随机 ID。
+
+Workflow 任务会在 `job.json` 中保存：
+
+- `request_id`：创建任务的请求标识；
+- `started_at` / `finished_at`：任务开始和结束时间；
+- `duration_ms`：任务耗时；
+- `image_count`：任务涉及的图像数量，不保存患者图像内容。
+
+日志会记录请求完成、任务排队、进度、完成、取消、失败以及 Java 同步耗时。日志中不记录 Authorization、API Key、密码或 Token。

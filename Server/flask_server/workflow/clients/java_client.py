@@ -3,10 +3,12 @@ from __future__ import annotations
 
 from typing import Any
 import requests
+import time
 from flask import current_app, request
 
 from ..catalog import decimal_id
 from ..errors import WorkflowError
+from flask_server.utils.observability import elapsed_ms, log_event
 
 
 class JavaClient:
@@ -19,12 +21,17 @@ class JavaClient:
             raise WorkflowError('请先登录', 401)
         headers = dict(kwargs.pop('headers', {}) or {})
         headers['Authorization'] = self.authorization
+        started = time.perf_counter()
         try:
             response = requests.request(method, self.base_url + route, headers=headers, timeout=(3, 10), **kwargs)
             if response.status_code in (401, 403):
                 raise WorkflowError('没有权限', response.status_code)
             result = response.json()
+            log_event('java.sync', method=method, route=route, status=response.status_code,
+                      duration_ms=elapsed_ms(started))
         except (requests.RequestException, ValueError) as exc:
+            log_event('java.sync.failed', method=method, route=route,
+                      duration_ms=elapsed_ms(started), error=str(exc)[:240])
             raise WorkflowError('无法连接业务服务', 502) from exc
         if not isinstance(result, dict):
             raise WorkflowError('业务服务响应无效', 502)

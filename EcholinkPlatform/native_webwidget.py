@@ -17,6 +17,7 @@ class NativeWebWidgetManager:
         self._widgets = {}
         self._urls = {}
         self._load_signal_bound = set()
+        self._retry_counts = {}
 
     @staticmethod
     def _call(obj, name, *args):
@@ -43,8 +44,31 @@ class NativeWebWidgetManager:
             return
 
         def _on_finished(ok):
+            target = self._urls.get(slot_name, "")
             print("[Echolink] Slicer WebWidget loadFinished slot=%s ok=%s url=%s" %
-                  (slot_name, bool(ok), self._urls.get(slot_name, "")))
+                  (slot_name, bool(ok), target))
+            if ok:
+                self._retry_counts[slot_name] = 0
+                return
+            # Local dev servers and the Slicer event loop can race during startup.
+            # Retry once without creating another widget or a second browser process.
+            attempts = self._retry_counts.get(slot_name, 0)
+            if attempts >= 1 or not target:
+                return
+            self._retry_counts[slot_name] = attempts + 1
+            timer_cls = getattr(self.qt, "QTimer", None)
+            if timer_cls is not None and hasattr(timer_cls, "singleShot"):
+                def _retry():
+                    widget = self.widget(slot_name)
+                    reload_page = getattr(widget, "reload", None) if widget is not None else None
+                    if callable(reload_page):
+                        reload_page()
+                    else:
+                        self._urls.pop(slot_name, None)
+                        self.create_or_navigate(
+                            getattr(self.owner, "embed_host", None) if slot_name == "_native_data_webview"
+                            else getattr(self.owner, "embed_host_analysis", None), target, slot_name)
+                timer_cls.singleShot(800, _retry)
 
         try:
             connect(_on_finished)
@@ -132,3 +156,4 @@ class NativeWebWidgetManager:
         self._widgets.clear()
         self._urls.clear()
         self._load_signal_bound.clear()
+        self._retry_counts.clear()
