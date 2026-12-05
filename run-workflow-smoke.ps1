@@ -7,7 +7,8 @@ if (-not $WorkflowRuntime) { $WorkflowRuntime = Join-Path $workspace 'runtime\wo
 $runtime = (Resolve-Path -LiteralPath $WorkflowRuntime).Path
 if (-not (Test-Path -LiteralPath (Join-Path $runtime 'demo-seeded.txt'))) { throw 'Run start-workflow-dev.ps1 first; this script is for an isolated demonstration database only.' }
 $endpoints = Get-Content -LiteralPath (Join-Path $runtime 'ready.json') -Raw | ConvertFrom-Json
-if ($endpoints.mysqlPort -ne 23306 -or $endpoints.web -ne 'http://127.0.0.1:28000') { throw 'Use the default isolated ports for this test.' }
+if ($endpoints.web -ne 'http://127.0.0.1:28000') { throw 'Use the default isolated web port for this test.' }
+$mysqlPort = [int]$endpoints.mysqlPort
 if (Get-NetTCPConnection -LocalPort 5555 -State Listen -ErrorAction SilentlyContinue) { throw 'Close the current EchoLink desktop session before running this test. No process was stopped.' }
 $env:ECHOLINK_TEST_CASE_PREFIX = 'WF' + [Guid]::NewGuid().ToString('N').Substring(0,8)
 $run = Join-Path $runtime ('acceptance-' + $env:ECHOLINK_TEST_CASE_PREFIX)
@@ -51,7 +52,7 @@ if (-not $p.WaitForExit(15000) -or $p.ExitCode -ne 0) { throw 'Native Slicer did
 $mysql = 'C:\Program Files\MySQL\MySQL Server 8.4\bin\mysql.exe'
 $env:MYSQL_PWD = (Get-Content -LiteralPath (Join-Path $runtime 'db-password.txt') -Raw).Trim()
 try {
-    $cases = & $mysql --no-defaults --protocol=TCP --host=127.0.0.1 --port=23306 --user=kelin_dev --database=ry_dev --batch --skip-column-names --execute "SELECT COUNT(*) FROM ana_patient WHERE annotation_state='1' AND case_index LIKE '$($env:ECHOLINK_TEST_CASE_PREFIX)%';"
+    $cases = & $mysql --no-defaults --protocol=TCP --host=127.0.0.1 --port=$mysqlPort --user=kelin_dev --database=ry_dev --batch --skip-column-names --execute "SELECT COUNT(*) FROM ana_patient WHERE annotation_state='1' AND case_index LIKE '$($env:ECHOLINK_TEST_CASE_PREFIX)%';"
     if ($LASTEXITCODE -ne 0 -or [int]$cases -ne 6) { throw 'Expected all six synthetic cases to be written back.' }
     ([ordered]@{annotatedCases=[int]$cases; webViewMarker=(Test-Path -LiteralPath $env:ECHOLINK_WEBVIEW_READY_FILE); webViewEmbedded=(Test-Path -LiteralPath (Join-Path $run 'webview-embedded.json'))}) | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $run 'verification.json') -Encoding utf8
 } finally {

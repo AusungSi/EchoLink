@@ -21,7 +21,7 @@ $env:DRUID_LOGIN_PASSWORD = "..."
 检查端口：
 
 ```text
-23306 MySQL
+24001 MySQL (可通过 `-MySqlPort` 覆盖)
 26379 Redis
 28080 Java
 25000 Python

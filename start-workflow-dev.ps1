@@ -8,7 +8,7 @@ param(
     [int]$WebPort = 28000,
     [int]$JavaPort = 28080,
     [int]$PythonPort = 25000,
-    [int]$MySqlPort = 23306,
+    [int]$MySqlPort = 24001,
     [int]$RedisPort = 26379,
     [switch]$BuildJava
 )
