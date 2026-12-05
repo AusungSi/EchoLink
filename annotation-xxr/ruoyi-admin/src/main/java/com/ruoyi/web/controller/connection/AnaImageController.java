@@ -41,7 +41,7 @@ public class AnaImageController extends BaseController {
         if (input == null || input.getDataSet() == null || input.getCaseIndex() == null ||
                 !input.getCaseIndex().matches("[A-Za-z0-9_-]{1,64}") ||
                 input.getRelativePath() == null || input.getRelativePath().isEmpty() ||
-                input.getRelativePath().length() > 1024 || input.getRelativePath().startsWith("/") ||
+                input.getRelativePath().length() > 700 || input.getRelativePath().startsWith("/") ||
                 input.getRelativePath().contains("\\") || input.getRelativePath().contains("..") ||
                 input.getFileName() == null || input.getFileName().isEmpty() ||
                 input.getModality() == null || !input.getModality().matches("US|CEUS|PARA")) {

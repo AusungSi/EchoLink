@@ -87,12 +87,21 @@ class NativeWebWidgetManager:
         target = str(url)
         try:
             if self._urls.get(slot_name) != target:
-                qurl = self._to_url(target)
                 setter = getattr(web, "setUrl", None)
                 if callable(setter):
-                    setter(qurl)
+                    try:
+                        # Slicer 5.12 PythonQt exposes setUrl(QString), while
+                        # some Qt builds expose setUrl(QUrl). Prefer QString for
+                        # the native qSlicerWebWidget binding and fall back to QUrl.
+                        setter(target)
+                    except Exception:
+                        setter(self._to_url(target))
                 else:
-                    web.url = qurl
+                    qurl = self._to_url(target)
+                    try:
+                        web.url = qurl
+                    except Exception:
+                        web.url = target
                 self._urls[slot_name] = target
             self._call(web, "setVisible", True)
             self._call(web, "show")

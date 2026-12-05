@@ -81,15 +81,17 @@ $data = Join-Path $root 'mysql-data'
 $seeded = Join-Path $root 'demo-seeded.txt'
 $boot = Join-Path $root 'mysql-bootstrap.sql'
 if (-not (Test-Path -LiteralPath $data)) {
-    (Get-Content -LiteralPath (Join-Path $project 'annotation-xxr\sql\init-dev-db.sql') -Raw) + "`r`nALTER USER 'root'@'localhost' ACCOUNT LOCK;" | Set-Content -LiteralPath $boot -Encoding ascii
+    Get-Content -LiteralPath (Join-Path $project 'annotation-xxr\sql\init-dev-db.sql') -Raw | Set-Content -LiteralPath $boot -Encoding ascii
     & $mysqlDaemon --no-defaults --initialize-insecure "--datadir=$data" --console
     if ($LASTEXITCODE -ne 0) { throw 'Could not initialize isolated MySQL.' }
 }
 $bootArg = if (-not (Test-Path -LiteralPath $seeded)) { " --init-file=$boot" } else { '' }
 Launch 'mysql' $MySqlPort $mysqlDaemon "--no-defaults --datadir=$data --bind-address=127.0.0.1 --port=$MySqlPort --mysqlx=OFF --console$bootArg" $root
 $dbPassword = Secret 'db-password.txt'
-$env:MYSQL_PWD = $dbPassword
-# Bootstrap the application account on the isolated database without committing its password.
+# Bootstrap the application account with the temporary empty-password root created by
+# --initialize-insecure. Do not put the application password in MYSQL_PWD until
+# after the root bootstrap; otherwise MySQL interprets it as root's password.
+Remove-Item Env:MYSQL_PWD -ErrorAction SilentlyContinue
 $rootUserArgs = @('--no-defaults','--protocol=TCP','--host=127.0.0.1',"--port=$MySqlPort",'--user=root','--batch','--skip-column-names')
 $userSql = Join-Path $root 'db-user-bootstrap.sql'
 @"
@@ -102,6 +104,10 @@ GRANT ALL PRIVILEGES ON ry_dev.* TO 'kelin_dev'@'127.0.0.1';
 FLUSH PRIVILEGES;
 "@ | Set-Content -LiteralPath $userSql -Encoding ascii
 & $mysqlCli @rootUserArgs --execute "source $($userSql.Replace('\','/'))" 2>$null
+# Lock the temporary root account only after the application user exists. Existing
+# seeded runtimes may already have root locked; that is intentionally non-fatal.
+& $mysqlCli @rootUserArgs --execute "ALTER USER 'root'@'localhost' ACCOUNT LOCK;" 2>$null
+$env:MYSQL_PWD = $dbPassword
 $mysqlArgs = @('--no-defaults','--protocol=TCP','--host=127.0.0.1',"--port=$MySqlPort",'--user=kelin_dev','--database=ry_dev','--batch','--skip-column-names')
 $connected = $false
 for ($i = 0; $i -lt 30; $i++) {
@@ -120,7 +126,12 @@ if (-not (Test-Path -LiteralPath $seeded)) {
 }
 $imageSchema = Join-Path $project 'annotation-xxr\sql\ana_image.sql'
 if (Test-Path -LiteralPath $imageSchema) {
-    & $mysqlCli @mysqlArgs --default-character-set=utf8mb4 --execute "source $($imageSchema.Replace('\','/'))"
+    # MySQL on Windows cannot reliably open a source file through a path containing
+    # the Chinese repository directory, so stage this tiny migration under the
+    # ASCII-only runtime root first.
+    $imageSchemaRuntime = Join-Path $root 'ana_image.sql'
+    Copy-Item -LiteralPath $imageSchema -Destination $imageSchemaRuntime -Force
+    & $mysqlCli @mysqlArgs --default-character-set=utf8mb4 --execute "source $($imageSchemaRuntime.Replace('\','/'))"
     if ($LASTEXITCODE -ne 0) { throw 'Could not install ana_image schema.' }
 }
 Remove-Item Env:MYSQL_PWD -ErrorAction SilentlyContinue
@@ -129,13 +140,14 @@ $redisConfig = Join-Path $root 'redis.conf'
 Launch 'redis' $RedisPort $redis 'redis.conf' $root
 
 $key = Secret 'service-key.txt'
+$tokenSecret = Secret 'token-secret.txt'
 $desktop = Secret 'desktop-token.txt'
 $env:MYSQL_URL = "jdbc:mysql://127.0.0.1:$MySqlPort/ry_dev?useUnicode=true&characterEncoding=utf8&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=GMT%2B8"
 $env:MYSQL_USERNAME = 'kelin_dev'
 $env:MYSQL_PASSWORD = $dbPassword
 $jar = Join-Path $root 'ruoyi-admin-workflow.jar'
 if (-not (Get-NetTCPConnection -LocalPort $JavaPort -State Listen -ErrorAction SilentlyContinue)) { Copy-Item -LiteralPath $JavaJar -Destination $jar -Force }
-Launch 'java' $JavaPort (Join-Path $javaHome 'bin\java.exe') "-Xms128m -Xmx768m -jar $jar --server.address=127.0.0.1 --server.port=$JavaPort --spring.redis.host=127.0.0.1 --spring.redis.port=$RedisPort --ruoyi.profile=$root\uploads --ruoyi.apiKey=$key --ruoyi.python-server=http://127.0.0.1:$PythonPort" $root
+Launch 'java' $JavaPort (Join-Path $javaHome 'bin\java.exe') "-Xms128m -Xmx768m -jar $jar --server.address=127.0.0.1 --server.port=$JavaPort --spring.redis.host=127.0.0.1 --spring.redis.port=$RedisPort --ruoyi.profile=$root\uploads --ruoyi.apiKey=$key --token.secret=$tokenSecret --ruoyi.python-server=http://127.0.0.1:$PythonPort" $root
 Wait-Http "http://127.0.0.1:$JavaPort/captchaImage" 'Java'
 $base = "http://127.0.0.1:$JavaPort"
 $cfg = @{

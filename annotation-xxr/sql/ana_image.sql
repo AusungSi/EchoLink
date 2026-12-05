@@ -5,7 +5,7 @@ CREATE TABLE IF NOT EXISTS ana_image (
   case_index VARCHAR(256) NOT NULL,
   modality VARCHAR(32) NOT NULL,
   file_name VARCHAR(512) NOT NULL,
-  relative_path VARCHAR(1024) NOT NULL,
+  relative_path VARCHAR(700) NOT NULL,
   file_hash VARCHAR(128) NULL,
   mask_path VARCHAR(1024) NULL,
   annotation_state CHAR(1) NOT NULL DEFAULT '0',
